@@ -9,8 +9,10 @@ import {useAccountStore} from '../store/account-store';
 import {TxInput} from '../coins/utxo-common';
 import {COINS} from '../coins/registry';
 import {CoinType} from '../coins/types';
+import {useT} from '../i18n';
 
 export function ApiPaymentHandler() {
+  const t = useT();
   const [event, setEvent] = useState<ApiBalanceOutEvent | null>(null);
   const [loading, setLoading] = useState(false);
   const keys = useAccountStore(s => s.keys);
@@ -61,13 +63,17 @@ export function ApiPaymentHandler() {
 
       if (json.code === 0) {
         window.alert(
-          `API Payment Sent\n\nPaid ${event.minPayment} FCH to ${event.dealer}\nTXID: ${json.data || result.txid}`,
+          `${t('components.apiPayment.paymentSentTitle')}\n\n${t('components.apiPayment.paymentSentMessage', {
+            amount: event.minPayment,
+            dealer: event.dealer,
+            txid: json.data || result.txid,
+          })}`,
         );
       } else {
-        window.alert(`Payment Failed: ${json.message || 'Unknown error'}`);
+        window.alert(`${t('components.apiPayment.paymentFailedTitle')}: ${json.message || t('components.apiPayment.unknownError')}`);
       }
     } catch (err) {
-      window.alert(`Payment Failed: ${(err as Error).message}`);
+      window.alert(`${t('components.apiPayment.paymentFailedTitle')}: ${(err as Error).message}`);
     } finally {
       setLoading(false);
       setEvent(null);
@@ -77,10 +83,9 @@ export function ApiPaymentHandler() {
   return (
     <div className="modal-backdrop" onClick={() => setEvent(null)}>
       <div className="modal-panel" onClick={e => e.stopPropagation()}>
-        <h2 style={{color: 'var(--color-error)'}}>API Balance Exhausted</h2>
+        <h2 style={{color: 'var(--color-error)'}}>{t('components.apiPayment.title')}</h2>
         <p style={{lineHeight: 1.5}}>
-          The FCH API service requires payment to continue. Send at least{' '}
-          <b>{event.minPayment} FCH</b> to the service dealer:
+          {t('components.apiPayment.desc', {amount: event.minPayment})}
         </p>
 
         <div
@@ -97,7 +102,7 @@ export function ApiPaymentHandler() {
               color: 'var(--color-text-secondary)',
               marginBottom: 'var(--space-xs)',
             }}>
-            Dealer Address
+            {t('components.apiPayment.dealerAddress')}
           </div>
           <div
             className="mono"
@@ -118,7 +123,7 @@ export function ApiPaymentHandler() {
             alignItems: 'center',
           }}>
           <span style={{color: 'var(--color-text-secondary)'}}>
-            Minimum Payment
+            {t('components.apiPayment.minimumPayment')}
           </span>
           <span
             style={{
@@ -138,14 +143,14 @@ export function ApiPaymentHandler() {
                 fontSize: 'var(--font-sm)',
                 marginBottom: 'var(--space-md)',
               }}>
-              UTXOs are available. Click below to pay automatically.
+              {t('components.apiPayment.autoPayHintMac')}
             </p>
             <button
               className="btn"
               style={{width: '100%', marginBottom: 'var(--space-sm)'}}
               onClick={handleAutoPay}
               disabled={loading}>
-              {loading ? 'Paying…' : `Pay ${event.minPayment} FCH Now`}
+              {loading ? t('components.apiPayment.paying') : t('components.apiPayment.payNow', {amount: event.minPayment})}
             </button>
           </>
         ) : (
@@ -156,13 +161,15 @@ export function ApiPaymentHandler() {
               marginBottom: 'var(--space-md)',
               lineHeight: 1.5,
             }}>
-            Send at least <b>{event.minPayment} FCH</b> to{' '}
+            {t('components.apiPayment.manualHintPrefix')}
+            <b>{event.minPayment} FCH</b>
+            {t('components.apiPayment.manualHintMiddle')}
             <span
               className="mono"
               style={{fontSize: 'var(--font-xs)', fontWeight: 700}}>
               {event.dealer}
-            </span>{' '}
-            using the Send function on the FCH coin page, then try again.
+            </span>
+            {t('components.apiPayment.manualHintSuffix')}
           </p>
         )}
 
@@ -170,7 +177,7 @@ export function ApiPaymentHandler() {
           className="btn-ghost"
           style={{width: '100%'}}
           onClick={() => setEvent(null)}>
-          Dismiss
+          {t('components.apiPayment.dismiss')}
         </button>
       </div>
     </div>

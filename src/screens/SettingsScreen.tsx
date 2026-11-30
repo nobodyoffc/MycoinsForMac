@@ -12,6 +12,13 @@ import {BlockchairAPI} from '../api/providers/blockchair';
 import {EthereumAPI} from '../api/providers/ethereum';
 import {setProvider, reinitializeFchProviders} from '../api/api-registry';
 import {APP_VERSION_LABEL} from '../utils/version';
+import {useT, useI18nStore, LangSetting} from '../i18n';
+
+const LANGUAGE_OPTIONS: {value: LangSetting; labelKey: string}[] = [
+  {value: 'system', labelKey: 'settings.langSystem'},
+  {value: 'en', labelKey: 'settings.langEnglish'},
+  {value: 'zh', labelKey: 'settings.langChinese'},
+];
 
 interface Preset {
   key: string;
@@ -19,7 +26,7 @@ interface Preset {
   url: string;
   provider: 'blockcypher' | 'blockchair' | 'ethereum' | 'fch';
   showApiKey: boolean;
-  apiKeyLabel?: string;
+  apiKeyLabelKey?: string;
   default?: boolean;
 }
 
@@ -28,7 +35,7 @@ interface ApiGroup {
   label: string;
   coins: CoinType[];
   color: string;
-  desc: string;
+  descKey: string;
   presets: Preset[];
 }
 
@@ -38,7 +45,7 @@ const API_GROUPS: ApiGroup[] = [
     label: 'FCH (Freecash)',
     coins: [CoinType.FCH],
     color: coinColor(CoinType.FCH),
-    desc: 'Freecash API server with encrypted requests.',
+    descKey: 'settings.descFch',
     presets: [
       {key: 'fch_default', label: 'Freecash APIP', url: 'https://freecash.info/APIP', provider: 'fch', showApiKey: false, default: true},
       {key: 'custom', label: 'Custom URL…', url: '', provider: 'fch', showApiKey: false},
@@ -49,7 +56,7 @@ const API_GROUPS: ApiGroup[] = [
     label: 'BTC (Bitcoin)',
     coins: [CoinType.BTC],
     color: coinColor(CoinType.BTC),
-    desc: 'API provider for Bitcoin.',
+    descKey: 'settings.descBtc',
     presets: [
       {key: 'blockcypher', label: 'BlockCypher', url: 'https://api.blockcypher.com/v1', provider: 'blockcypher', showApiKey: true, default: true},
       {key: 'blockchair', label: 'Blockchair', url: 'https://api.blockchair.com', provider: 'blockchair', showApiKey: true},
@@ -61,7 +68,7 @@ const API_GROUPS: ApiGroup[] = [
     label: 'DOGE (Dogecoin)',
     coins: [CoinType.DOGE],
     color: coinColor(CoinType.DOGE),
-    desc: 'API provider for Dogecoin.',
+    descKey: 'settings.descDoge',
     presets: [
       {key: 'blockcypher', label: 'BlockCypher', url: 'https://api.blockcypher.com/v1', provider: 'blockcypher', showApiKey: true, default: true},
       {key: 'blockchair', label: 'Blockchair', url: 'https://api.blockchair.com', provider: 'blockchair', showApiKey: true},
@@ -73,7 +80,7 @@ const API_GROUPS: ApiGroup[] = [
     label: 'BCH (Bitcoin Cash)',
     coins: [CoinType.BCH],
     color: coinColor(CoinType.BCH),
-    desc: 'API provider for Bitcoin Cash.',
+    descKey: 'settings.descBch',
     presets: [
       {key: 'blockchair', label: 'Blockchair', url: 'https://api.blockchair.com', provider: 'blockchair', showApiKey: true, default: true},
       {key: 'custom', label: 'Custom URL…', url: '', provider: 'blockchair', showApiKey: true},
@@ -84,11 +91,11 @@ const API_GROUPS: ApiGroup[] = [
     label: 'ETH, USDT & USDC',
     coins: [CoinType.ETH, CoinType.USDT, CoinType.USDC],
     color: coinColor(CoinType.ETH),
-    desc: 'Ethereum JSON-RPC for balances and broadcasting.',
+    descKey: 'settings.descEth',
     presets: [
-      {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: true, apiKeyLabel: 'Etherscan API Key (for TX history)', default: true},
-      {key: 'ankr', label: 'Ankr', url: 'https://rpc.ankr.com/eth', provider: 'ethereum', showApiKey: true, apiKeyLabel: 'Etherscan API Key (for TX history)'},
-      {key: 'custom', label: 'Custom URL…', url: '', provider: 'ethereum', showApiKey: true, apiKeyLabel: 'Etherscan API Key (for TX history)'},
+      {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan', default: true},
+      {key: 'ankr', label: 'Ankr', url: 'https://rpc.ankr.com/eth', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan'},
+      {key: 'custom', label: 'Custom URL…', url: '', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan'},
     ],
   },
 ];
@@ -103,6 +110,9 @@ interface GroupState {
 }
 
 export function SettingsScreen() {
+  const t = useT();
+  const langSetting = useI18nStore(s => s.setting);
+  const setLanguage = useI18nStore(s => s.setLanguage);
   const currentAccount = useAccountStore(s => s.currentAccount);
   const keys = useAccountStore(s => s.keys);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
@@ -204,7 +214,7 @@ export function SettingsScreen() {
       }
     }
 
-    setSavedStatus(prev => ({...prev, [group.key]: 'Saved ✓'}));
+    setSavedStatus(prev => ({...prev, [group.key]: `${t('common.saved')} ✓`}));
     setTimeout(() => {
       setSavedStatus(prev => {
         const next = {...prev};
@@ -215,7 +225,7 @@ export function SettingsScreen() {
   };
 
   const handleLogout = () => {
-    if (window.confirm('Log out of this account?')) {
+    if (window.confirm(t('settings.logoutConfirm'))) {
       clearWallet();
       logout();
     }
@@ -225,29 +235,47 @@ export function SettingsScreen() {
 
   return (
     <div>
-      <h1 className="page-title">Settings</h1>
+      <h1 className="page-title">{t('settings.title')}</h1>
 
       <div className="settings-section">
-        <div className="section-title" style={{marginTop: 0}}>Account</div>
+        <div className="section-title" style={{marginTop: 0}}>{t('settings.account')}</div>
         <div className="info-row">
-          <span className="label">Account ID</span>
+          <span className="label">{t('settings.accountId')}</span>
           <span className="value">{currentAccount?.id || '-'}</span>
         </div>
       </div>
 
       <div className="settings-section">
-        <div className="section-title" style={{marginTop: 0}}>Security</div>
+        <div className="section-title" style={{marginTop: 0}}>{t('settings.language')}</div>
+        <div className="info-row">
+          <div className="lang-desc">{t('settings.languageDescMac')}</div>
+          <div className="lang-toggle" role="radiogroup">
+            {LANGUAGE_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                role="radio"
+                aria-checked={langSetting === opt.value}
+                className={`lang-btn${langSetting === opt.value ? ' active' : ''}`}
+                onClick={() => setLanguage(opt.value)}>
+                {t(opt.labelKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <div className="section-title" style={{marginTop: 0}}>{t('settings.security')}</div>
         <div className="info-row">
           <div>
-            <div className="label">Auto-lock when idle</div>
+            <div className="label">{t('settings.autoLock')}</div>
             <div
               style={{
                 fontSize: 'var(--font-xs)',
                 color: 'var(--color-text-secondary)',
                 marginTop: 2,
               }}>
-              Clear keys and log out when the window has been unfocused this
-              long.
+              {t('settings.autoLockDesc')}
             </div>
           </div>
           <select
@@ -263,25 +291,25 @@ export function SettingsScreen() {
               outline: 'none',
               cursor: 'pointer',
             }}>
-            <option value={0}>Never</option>
-            <option value={1}>1 minute</option>
-            <option value={5}>5 minutes</option>
-            <option value={15}>15 minutes</option>
-            <option value={30}>30 minutes</option>
-            <option value={60}>1 hour</option>
+            <option value={0}>{t('settings.lockNever')}</option>
+            <option value={1}>{t('settings.lockMinute')}</option>
+            <option value={5}>{t('settings.lockMinutes', {n: 5})}</option>
+            <option value={15}>{t('settings.lockMinutes', {n: 15})}</option>
+            <option value={30}>{t('settings.lockMinutes', {n: 30})}</option>
+            <option value={60}>{t('settings.lockHour')}</option>
           </select>
         </div>
       </div>
 
       <div className="settings-section">
-        <div className="section-title" style={{marginTop: 0}}>Backup Prikey</div>
+        <div className="section-title" style={{marginTop: 0}}>{t('settings.backupTitle')}</div>
         <p style={{color: 'var(--color-text-secondary)', fontSize: 'var(--font-sm)', margin: '0 0 var(--space-md) 0'}}>
-          Pick an identity to view its QR code or copy the encrypted cipher.
+          {t('settings.backupPickDesc')}
         </p>
 
         {backupEligibleKeys.length === 0 ? (
           <div className="empty-state" style={{padding: 'var(--space-md) 0'}}>
-            No prikeys available for backup.
+            {t('settings.noBackupKeys')}
           </div>
         ) : (
           <div className="fid-grid">
@@ -297,7 +325,7 @@ export function SettingsScreen() {
                   </span>
                   <span
                     className={`backup-badge${k.backedUp ? ' done' : ' pending'}`}>
-                    {k.backedUp ? 'Backed Up' : 'Not Backed Up'}
+                    {k.backedUp ? t('backup.badgeBackedUp') : t('backup.badgeNotBackedUp')}
                   </span>
                 </span>
               </button>
@@ -306,9 +334,9 @@ export function SettingsScreen() {
         )}
       </div>
 
-      <div className="section-title" style={{marginTop: 0}}>API Endpoints</div>
+      <div className="section-title" style={{marginTop: 0}}>{t('settings.apiEndpoints')}</div>
       <p style={{color: 'var(--color-text-secondary)', fontSize: 'var(--font-sm)', margin: '0 0 var(--space-md) 0'}}>
-        Configure API servers for each blockchain. Leave empty to use defaults.
+        {t('settings.apiEndpointsDesc')}
       </p>
 
       {API_GROUPS.map(group => {
@@ -322,15 +350,15 @@ export function SettingsScreen() {
               <div className="coin-dot" style={{background: group.color}} />
               <div className="api-card-title">{group.label}</div>
             </div>
-            <div className="api-card-desc">{group.desc}</div>
+            <div className="api-card-desc">{t(group.descKey)}</div>
 
-            <label className="field-label">Provider</label>
+            <label className="field-label">{t('settings.provider')}</label>
             <select
               value={presetKey}
               onChange={e => handlePresetChange(group, e.target.value)}>
               {group.presets.map(p => (
                 <option key={p.key} value={p.key}>
-                  {p.label}
+                  {p.key === 'custom' ? t('settings.customUrl') : p.label}
                 </option>
               ))}
             </select>
@@ -341,7 +369,7 @@ export function SettingsScreen() {
 
             {isCustom && (
               <>
-                <label className="field-label">API URL</label>
+                <label className="field-label">{t('settings.apiUrl')}</label>
                 <input
                   className="mono"
                   type="url"
@@ -358,14 +386,14 @@ export function SettingsScreen() {
             {activePreset?.showApiKey && (
               <>
                 <label className="field-label">
-                  {activePreset.apiKeyLabel || 'API Key (optional)'}
+                  {t(activePreset.apiKeyLabelKey || 'settings.apiKeyOptional')}
                 </label>
                 <input
                   className="mono"
                   type="text"
                   value={state.apiKey}
                   onChange={e => updateGroup(group.key, 'apiKey', e.target.value)}
-                  placeholder="Leave empty for free tier"
+                  placeholder={t('settings.apiKeyPlaceholder')}
                   spellCheck={false}
                   autoCapitalize="off"
                   autoCorrect="off"
@@ -377,7 +405,7 @@ export function SettingsScreen() {
               className="save-btn"
               style={{background: group.color}}
               onClick={() => handleSaveGroup(group)}>
-              Save
+              {t('common.save')}
             </button>
             {savedStatus[group.key] && (
               <div className="inline-status ok">{savedStatus[group.key]}</div>
@@ -387,15 +415,15 @@ export function SettingsScreen() {
       })}
 
       <div className="settings-section" style={{marginTop: 'var(--space-xl)'}}>
-        <div className="section-title" style={{marginTop: 0}}>About</div>
+        <div className="section-title" style={{marginTop: 0}}>{t('settings.about')}</div>
         <div className="info-row">
-          <span className="label">App</span>
+          <span className="label">{t('settings.app')}</span>
           <span className="value">MyCoins {APP_VERSION_LABEL}</span>
         </div>
       </div>
 
       <button className="logout-btn" onClick={handleLogout}>
-        Logout
+        {t('settings.logout')}
       </button>
       {backupKeyId && (
         <BackupPrikeyDialog

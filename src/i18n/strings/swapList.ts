@@ -1,0 +1,26 @@
+export default {
+  en: {
+    title: 'Swap',
+    subtitle: 'Decentralized coin exchange',
+    fee: 'Fee: {amount}',
+    dealer: 'Dealer',
+    owner: 'Owner',
+    rating: 'Rating: {value}',
+    cdd: 'CDD: {value}',
+    since: 'Since: {date}',
+    empty: 'No swap services available',
+    loadingServices: 'Loading swap services…',
+  },
+  zh: {
+    title: '兑换',
+    subtitle: '去中心化代币兑换',
+    fee: '手续费：{amount}',
+    dealer: '交易商',
+    owner: '所有者',
+    rating: '评分：{value}',
+    cdd: 'CDD：{value}',
+    since: '创建于：{date}',
+    empty: '暂无可用的兑换服务',
+    loadingServices: '正在加载兑换服务…',
+  },
+};

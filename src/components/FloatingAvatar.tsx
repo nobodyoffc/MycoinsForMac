@@ -3,8 +3,10 @@ import {useNavigate} from 'react-router-dom';
 import {Avatar} from './Avatar';
 import {useAccountStore} from '../store/account-store';
 import {formatAddress} from '../utils/format';
+import {useT} from '../i18n';
 
 export function FloatingAvatar() {
+  const t = useT();
   const navigate = useNavigate();
   const isLoggedIn = useAccountStore(s => s.isLoggedIn);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
@@ -27,18 +29,18 @@ export function FloatingAvatar() {
     <>
       <div className="floating-avatar">
         <button
-          aria-label="Show avatar"
+          aria-label={t('components.floatingAvatar.showAvatar')}
           onClick={() => setDialogOpen(true)}>
           <span className="avatar-slot">
             <Avatar address={activeKeyId} size={28} />
           </span>
         </button>
-        <button onClick={() => navigate('/keys')} title="Manage keys">
+        <button onClick={() => navigate('/keys')} title={t('components.floatingAvatar.manageKeys')}>
           {formatAddress(activeKeyId, 6, 6)}
         </button>
       </div>
 
-      {copied && !dialogOpen && <div className="floating-toast">Copied</div>}
+      {copied && !dialogOpen && <div className="floating-toast">{t('common.copied')}</div>}
 
       {dialogOpen && (
         <div
@@ -54,13 +56,13 @@ export function FloatingAvatar() {
                 className="btn"
                 style={{width: '100%'}}
                 onClick={handleCopy}>
-                {copied ? 'Copied ✓' : 'Copy Address'}
+                {copied ? `${t('common.copied')} ✓` : t('components.floatingAvatar.copyAddress')}
               </button>
               <button
                 className="btn-ghost"
                 style={{width: '100%'}}
                 onClick={() => setDialogOpen(false)}>
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

@@ -1,0 +1,31 @@
+export default {
+  en: {
+    title: 'Create Account',
+    description:
+      'Your password encrypts your prikeys. A random key will be generated automatically.',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Enter a strong password',
+    confirmPasswordLabel: 'Confirm Password',
+    confirmPasswordPlaceholder: 'Confirm your password',
+    accountIdLabel: 'Account ID',
+    createButton: 'Create Account',
+    backToLogin: 'Back to Login',
+    enterPassword: 'Please enter a password',
+    passwordsDoNotMatch: 'Passwords do not match',
+    creating: 'Creating…',
+  },
+  zh: {
+    title: '创建账户',
+    description: '您的密码用于加密私钥。系统将自动生成一个随机密钥。',
+    passwordLabel: '密码',
+    passwordPlaceholder: '请输入高强度密码',
+    confirmPasswordLabel: '确认密码',
+    confirmPasswordPlaceholder: '请再次输入密码',
+    accountIdLabel: '账户 ID',
+    createButton: '创建账户',
+    backToLogin: '返回登录',
+    enterPassword: '请输入密码',
+    passwordsDoNotMatch: '两次输入的密码不一致',
+    creating: '创建中…',
+  },
+};

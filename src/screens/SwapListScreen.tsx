@@ -6,10 +6,13 @@ import {formatAddress, formatCoinBalance} from '../utils/format';
 import {useAccountStore} from '../store/account-store';
 import {isOpen, swapStatus, useSwapStore} from '../store/swap-store';
 import {SwapStatusBadge} from '../components/SwapStatusBadge';
+import {useT, useLocaleTag} from '../i18n';
 
 const RECENT_DONE_LIMIT = 5;
 
 function MySwaps() {
+  const t = useT();
+  const localeTag = useLocaleTag();
   const navigate = useNavigate();
   const activeKeyId = useAccountStore(s => s.activeKeyId);
   const orders = useSwapStore(s => s.orders);
@@ -21,7 +24,8 @@ function MySwaps() {
   return (
     <div style={{marginBottom: 'var(--space-lg)'}}>
       <div className="section-title" style={{marginTop: 0}}>
-        My Swaps{open.length > 0 ? ` · ${open.length} in progress` : ''}
+        {t('swapOrder.mySwaps')}
+        {open.length > 0 ? ` · ${t('swapOrder.inProgress', {count: open.length})}` : ''}
       </div>
       {[...open, ...done].map(o => (
         <div
@@ -34,7 +38,7 @@ function MySwaps() {
               {formatCoinBalance(o.payoutRaw ?? o.expectedRaw, o.receiveCoin)}{' '}
               {o.receiveCoin}
             </div>
-            <div className="tx-time">{new Date(o.createdAt).toLocaleString()}</div>
+            <div className="tx-time">{new Date(o.createdAt).toLocaleString(localeTag)}</div>
           </div>
           <SwapStatusBadge status={swapStatus(o)} />
         </div>
@@ -78,6 +82,8 @@ function totalFee(s: SwapService): string {
 }
 
 export function SwapListScreen() {
+  const t = useT();
+  const localeTag = useLocaleTag();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tick = searchParams.get('tick') ?? undefined;
@@ -133,14 +139,14 @@ export function SwapListScreen() {
           marginBottom: 'var(--space-md)',
         }}>
         <div>
-          <h1 className="page-title" style={{margin: 0}}>Swap</h1>
+          <h1 className="page-title" style={{margin: 0}}>{t('swapList.title')}</h1>
           <p
             style={{
               color: 'var(--color-text-secondary)',
               fontSize: 'var(--font-sm)',
               margin: '4px 0 0 0',
             }}>
-            Decentralized coin exchange
+            {t('swapList.subtitle')}
           </p>
         </div>
         <button
@@ -148,16 +154,16 @@ export function SwapListScreen() {
           style={{borderRadius: 6, padding: '6px 12px'}}
           onClick={fetchServices}
           disabled={loading}>
-          {loading ? 'Refreshing…' : 'Refresh'}
+          {loading ? t('dashboard.refreshing') : t('dashboard.refresh')}
         </button>
       </div>
 
       <MySwaps />
 
       {loading && services.length === 0 ? (
-        <div className="empty-state">Loading swap services…</div>
+        <div className="empty-state">{t('swapList.loadingServices')}</div>
       ) : services.length === 0 ? (
-        <div className="empty-state">No swap services available</div>
+        <div className="empty-state">{t('swapList.empty')}</div>
       ) : (
         services.map(item => (
           <div
@@ -178,7 +184,7 @@ export function SwapListScreen() {
                 <span className="arrow">⇄</span>
                 <span>{item.params.mTick.toUpperCase()}</span>
               </div>
-              <span className="swap-fee">Fee: {totalFee(item)}</span>
+              <span className="swap-fee">{t('swapList.fee', {amount: totalFee(item)})}</span>
             </div>
 
             <div
@@ -214,7 +220,7 @@ export function SwapListScreen() {
                       fontSize: 'var(--font-xs)',
                       color: 'var(--color-text-light)',
                     }}>
-                    Dealer
+                    {t('swapList.dealer')}
                   </div>
                   <div
                     className="mono"
@@ -234,7 +240,7 @@ export function SwapListScreen() {
                       fontSize: 'var(--font-xs)',
                       color: 'var(--color-text-light)',
                     }}>
-                    Owner
+                    {t('swapList.owner')}
                   </div>
                   <div
                     className="mono"
@@ -249,13 +255,15 @@ export function SwapListScreen() {
             </div>
 
             <div className="swap-stats-row">
-              <span>Rating: {item.tRate ?? '-'}</span>
-              <span>CDD: {item.tCdd || 0}</span>
+              <span>{t('swapList.rating', {value: item.tRate ?? '-'})}</span>
+              <span>{t('swapList.cdd', {value: item.tCdd || 0})}</span>
               <span>
-                Since:{' '}
-                {item.birthTime > 0
-                  ? new Date(item.birthTime * 1000).toLocaleDateString()
-                  : '-'}
+                {t('swapList.since', {
+                  date:
+                    item.birthTime > 0
+                      ? new Date(item.birthTime * 1000).toLocaleDateString(localeTag)
+                      : '-',
+                })}
               </span>
             </div>
           </div>

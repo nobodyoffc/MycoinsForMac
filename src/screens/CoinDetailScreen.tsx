@@ -5,8 +5,11 @@ import {useWalletStore} from '../store/wallet-store';
 import {COINS} from '../coins/registry';
 import {formatCoinBalance, coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
+import {useT, useLocaleTag} from '../i18n';
 
 export function CoinDetailScreen() {
+  const t = useT();
+  const localeTag = useLocaleTag();
   const navigate = useNavigate();
   const {coin: coinParam} = useParams();
   const coin = parseCoin(coinParam);
@@ -50,27 +53,27 @@ export function CoinDetailScreen() {
           className="btn-secondary"
           style={{borderColor: color, color}}
           onClick={() => navigate(`/swaps?tick=${config.ticker}`)}>
-          Swap
+          {t('coinDetail.swap')}
         </button>
         <button
           className="btn"
           style={{background: color}}
           disabled={activeKey?.isWatchOnly}
           onClick={() => navigate(`/coins/${coin}/send`)}>
-          Send
+          {t('coinDetail.send')}
         </button>
         <button
           className="btn-secondary"
           style={{borderColor: color, color}}
           onClick={() => navigate(`/coins/${coin}/receive`)}>
-          Receive
+          {t('coinDetail.receive')}
         </button>
       </div>
 
-      <div className="section-title">Transactions</div>
+      <div className="section-title">{t('coinDetail.transactions')}</div>
 
       {txs.length === 0 ? (
-        <div className="empty-state">No transactions yet</div>
+        <div className="empty-state">{t('coinDetail.noTransactions')}</div>
       ) : (
         <div className="tx-list">
           {txs.map(tx => {
@@ -83,15 +86,15 @@ export function CoinDetailScreen() {
                 onClick={() => navigate(`/coins/${coin}/tx/${tx.txid}`)}>
                 <div className="tx-info">
                   <div className="tx-direction">
-                    <span>{tx.direction === 'in' ? 'Received' : 'Sent'}</span>
+                    <span>{tx.direction === 'in' ? t('coinDetail.received') : t('coinDetail.sent')}</span>
                     {isPending && (
-                      <span className="tx-pending-badge">Pending</span>
+                      <span className="tx-pending-badge">{t('coinDetail.pending')}</span>
                     )}
                   </div>
                   <div className="tx-id">{tx.txid}</div>
                   {tx.timestamp > 0 && (
                     <div className="tx-time">
-                      {new Date(tx.timestamp * 1000).toLocaleDateString()}
+                      {new Date(tx.timestamp * 1000).toLocaleDateString(localeTag)}
                     </div>
                   )}
                 </div>

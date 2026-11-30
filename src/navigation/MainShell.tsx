@@ -7,6 +7,7 @@ import {ApiPaymentHandler} from '../components/ApiPaymentHandler';
 import {BackupReminder} from '../components/BackupReminder';
 import {SwapTracker} from '../components/SwapTracker';
 import {APP_VERSION_LABEL} from '../utils/version';
+import {useT} from '../i18n';
 
 // /keys is reached from the FID badge rather than the sidebar, so it keeps the
 // back button.
@@ -14,17 +15,18 @@ const ROOT_ROUTES = new Set(['/dashboard', '/swaps', '/settings']);
 
 interface NavItem {
   to: string;
-  label: string;
+  labelKey: string;
   icon: JSX.Element;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {to: '/dashboard', label: 'Coins', icon: <CoinsIcon size={18} />},
-  {to: '/swaps', label: 'Swap', icon: <SwapIcon size={18} />},
-  {to: '/settings', label: 'Settings', icon: <SettingsIcon size={18} />},
+  {to: '/dashboard', labelKey: 'nav.tabCoins', icon: <CoinsIcon size={18} />},
+  {to: '/swaps', labelKey: 'nav.tabSwap', icon: <SwapIcon size={18} />},
+  {to: '/settings', labelKey: 'nav.tabSettings', icon: <SettingsIcon size={18} />},
 ];
 
 export function MainShell() {
+  const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const showBack = !ROOT_ROUTES.has(location.pathname);
@@ -53,7 +55,7 @@ export function MainShell() {
                 `sidebar-item${isActive ? ' active' : ''}`
               }>
               {item.icon}
-              <span>{item.label}</span>
+              <span>{t(item.labelKey)}</span>
             </NavLink>
           ))}
         </nav>
@@ -71,9 +73,9 @@ export function MainShell() {
         {showBack && (
           <button
             className="back-fab"
-            title="Back (⌘[)"
+            title={`${t('common.back')} (⌘[)`}
             onClick={() => navigate(-1)}
-            aria-label="Back">
+            aria-label={t('common.back')}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
               <path
                 d="M15 18l-6-6 6-6"

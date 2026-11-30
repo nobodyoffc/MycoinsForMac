@@ -1,0 +1,26 @@
+export default {
+  en: {
+    subtitle: 'Multi-Coin Wallet',
+    password: 'Password',
+    passwordPlaceholder: 'Enter your password',
+    login: 'Login',
+    createNewAccount: 'Create New Account',
+    existingAccounts: 'Existing Accounts',
+    enterPassword: 'Please enter a password',
+    noAccountFound: 'No account found for this password. Create a new one?',
+    create: 'Create',
+    unlocking: 'Unlocking…',
+  },
+  zh: {
+    subtitle: '多币种钱包',
+    password: '密码',
+    passwordPlaceholder: '请输入密码',
+    login: '登录',
+    createNewAccount: '创建新账户',
+    existingAccounts: '已有账户',
+    enterPassword: '请输入密码',
+    noAccountFound: '未找到与此密码匹配的账户。要创建新账户吗？',
+    create: '创建',
+    unlocking: '解锁中…',
+  },
+};

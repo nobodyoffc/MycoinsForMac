@@ -1,8 +1,10 @@
 import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useAccountStore} from '../store/account-store';
+import {useT} from '../i18n';
 
 export function LoginScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const login = useAccountStore(s => s.login);
   const [password, setPassword] = useState('');
@@ -11,7 +13,7 @@ export function LoginScreen() {
 
   const handleLogin = async () => {
     if (!password.trim()) {
-      setError('Please enter a password');
+      setError(t('login.enterPassword'));
       return;
     }
     setError('');
@@ -19,9 +21,7 @@ export function LoginScreen() {
     try {
       const success = await login(password);
       if (!success) {
-        const ok = window.confirm(
-          'No account found for this password. Create a new one?',
-        );
+        const ok = window.confirm(t('login.noAccountFound'));
         if (ok) {
           navigate('/create-account', {state: {password}});
         }
@@ -40,16 +40,16 @@ export function LoginScreen() {
   return (
     <div className="auth-card">
       <h1>MyCoins</h1>
-      <p className="subtitle">Multi-Coin Wallet</p>
+      <p className="subtitle">{t('login.subtitle')}</p>
 
-      <label htmlFor="pw">Password</label>
+      <label htmlFor="pw">{t('login.password')}</label>
       <input
         id="pw"
         type="password"
         value={password}
         onChange={e => setPassword(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Enter your password"
+        placeholder={t('login.passwordPlaceholder')}
         autoFocus
       />
 
@@ -59,13 +59,13 @@ export function LoginScreen() {
         className="btn"
         onClick={handleLogin}
         disabled={loading}>
-        {loading ? 'Unlocking…' : 'Login'}
+        {loading ? t('login.unlocking') : t('login.login')}
       </button>
 
       <button
         className="btn-ghost"
         onClick={() => navigate('/create-account')}>
-        Create New Account
+        {t('login.createNewAccount')}
       </button>
     </div>
   );

@@ -8,21 +8,23 @@ import {
   useSwapStore,
 } from '../store/swap-store';
 import {SwapStatusBadge} from '../components/SwapStatusBadge';
+import {useT, useLocaleTag, type TFunc} from '../i18n';
 
 function CopyRow({label, value}: {label: string; value: string}) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="swap-step-row">
       <span className="fee-label">{label}</span>
       <span
         className="mono copy-target"
-        title="Click to copy"
+        title={t('swapOrder.clickToCopy')}
         onClick={async () => {
           await navigator.clipboard.writeText(value);
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         }}>
-        {copied ? 'Copied' : formatAddress(value, 10, 8)}
+        {copied ? t('swapOrder.copied') : formatAddress(value, 10, 8)}
       </span>
     </div>
   );
@@ -37,15 +39,17 @@ function Row({label, value}: {label: string; value: string}) {
   );
 }
 
-function depositText(o: SwapOrder): string {
-  if (!o.depositSeen) return 'Waiting to appear on chain';
+function depositText(t: TFunc, o: SwapOrder): string {
+  if (!o.depositSeen) return t('swapOrder.depositPending');
   if (o.depositConfirms > 0) {
-    return `${o.depositConfirms} / ${o.confirmsNeeded} confirmations`;
+    return t('swapOrder.depositConfirms', {n: o.depositConfirms, needed: o.confirmsNeeded});
   }
-  return 'On chain';
+  return t('swapOrder.depositOnChain');
 }
 
 export function SwapOrderScreen() {
+  const t = useT();
+  const localeTag = useLocaleTag();
   const {txid} = useParams();
   const navigate = useNavigate();
   const order = useSwapStore(s => s.orders.find(o => o.id === txid));
@@ -55,7 +59,7 @@ export function SwapOrderScreen() {
   const dismissOrder = useSwapStore(s => s.dismissOrder);
   const removeOrder = useSwapStore(s => s.removeOrder);
 
-  if (!loaded) return <div className="empty-state">Loading…</div>;
+  if (!loaded) return <div className="empty-state">{t('common.loading')}</div>;
   if (!order) return <Navigate to="/swaps" replace />;
 
   const status = swapStatus(order);
@@ -72,7 +76,7 @@ export function SwapOrderScreen() {
         </h1>
         <div className="sub">
           {order.serviceName || formatAddress(order.serviceId, 6, 4)} ·{' '}
-          {new Date(order.createdAt).toLocaleString()}
+          {new Date(order.createdAt).toLocaleString(localeTag)}
         </div>
         <div style={{marginTop: 'var(--space-sm)'}}>
           <SwapStatusBadge status={status} />
@@ -82,64 +86,59 @@ export function SwapOrderScreen() {
       <div className={`swap-step${depositDone ? ' done' : ' active'}`}>
         <div className="swap-step-head">
           <span className="swap-step-dot">{depositDone ? '✓' : '1'}</span>
-          <span>Deposit to pool</span>
+          <span>{t('swapOrder.depositStep')}</span>
         </div>
         <Row
-          label="Sent"
+          label={t('swapOrder.sent')}
           value={`${formatCoinBalance(order.sendAmountRaw, order.sendCoin)} ${sendTick}`}
         />
-        <Row label="Status" value={depositText(order)} />
-        <CopyRow label="TXID" value={order.id} />
-        <CopyRow label="Pool address" value={order.poolAddress} />
+        <Row label={t('swapOrder.statusLabel')} value={depositText(t, order)} />
+        <CopyRow label={t('swapOrder.txid')} value={order.id} />
+        <CopyRow label={t('swapOrder.poolAddress')} value={order.poolAddress} />
       </div>
 
       <div
         className={`swap-step${payoutDone ? ' done' : depositDone ? ' active' : ''}`}>
         <div className="swap-step-head">
           <span className="swap-step-dot">{payoutDone ? '✓' : '2'}</span>
-          <span>Payout to you</span>
+          <span>{t('swapOrder.payoutStep')}</span>
         </div>
         {payoutDone ? (
           <>
             <Row
-              label="Received"
+              label={t('swapOrder.received')}
               value={`${formatCoinBalance(order.payoutRaw || '0', order.receiveCoin)} ${recvTick}`}
             />
-            <CopyRow label="TXID" value={order.payoutTxid!} />
+            <CopyRow label={t('swapOrder.txid')} value={order.payoutTxid!} />
           </>
         ) : (
           <>
             <Row
-              label="Expected"
+              label={t('swapOrder.expected')}
               value={`~${formatCoinBalance(order.expectedRaw, order.receiveCoin)} ${recvTick}`}
             />
             <Row
-              label="Status"
+              label={t('swapOrder.statusLabel')}
               value={
-                depositDone ? 'Waiting for the dealer to pay' : 'Waits for deposit'
+                depositDone ? t('swapOrder.payoutWaiting') : t('swapOrder.payoutWaitsDeposit')
               }
             />
           </>
         )}
-        <CopyRow label="Your address" value={order.receiveAddress} />
+        <CopyRow label={t('swapOrder.yourAddress')} value={order.receiveAddress} />
       </div>
 
       {status === 'stale' && (
         <div className="swap-notice">
-          No payout has been detected on chain after{' '}
-          {Math.round(SWAP_STALE_MS / 3600000)} hours. The deposit may still be
-          processing, or it may have been handled differently by the service.
-          Please check your share with the service provider.
-          <CopyRow label="Service" value={order.serviceId} />
-          <CopyRow label="Dealer" value={order.dealer} />
+          {t('swapOrder.staleNotice', {hours: Math.round(SWAP_STALE_MS / 3600000)})}
+          <CopyRow label={t('swapOrder.service')} value={order.serviceId} />
+          <CopyRow label={t('swapOrder.dealer')} value={order.dealer} />
         </div>
       )}
 
       {payoutDone && (
         <div className="swap-hint">
-          The payout is matched by a new incoming {recvTick} transaction near the
-          expected amount. If it doesn't look right, check with the service
-          provider.
+          {t('swapOrder.matchHint', {tick: recvTick})}
         </div>
       )}
 
@@ -151,13 +150,13 @@ export function SwapOrderScreen() {
               style={{flex: 1}}
               disabled={checking}
               onClick={() => checkOrders(order.keyId)}>
-              {checking ? 'Checking…' : 'Check now'}
+              {checking ? t('swapOrder.checking') : t('swapOrder.checkNow')}
             </button>
             <button
               className="btn-ghost"
               style={{flex: 1}}
               onClick={() => dismissOrder(order.id)}>
-              Stop tracking
+              {t('swapOrder.stopTracking')}
             </button>
           </>
         )}
@@ -169,7 +168,7 @@ export function SwapOrderScreen() {
               removeOrder(order.id);
               navigate('/swaps', {replace: true});
             }}>
-            Remove from list
+            {t('swapOrder.remove')}
           </button>
         )}
       </div>

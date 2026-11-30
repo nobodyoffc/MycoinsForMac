@@ -4,6 +4,7 @@ import {useWalletStore} from '../store/wallet-store';
 import {COINS} from '../coins/registry';
 import {formatCoinBalance, coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
+import {useT, useLocaleTag} from '../i18n';
 
 function DetailRow({
   label,
@@ -29,6 +30,8 @@ function DetailRow({
 }
 
 export function TxDetailScreen() {
+  const t = useT();
+  const localeTag = useLocaleTag();
   const {coin: coinParam, txid} = useParams();
   const coin = parseCoin(coinParam);
   const getMergedTransactions = useWalletStore(s => s.getMergedTransactions);
@@ -38,7 +41,7 @@ export function TxDetailScreen() {
     return <Navigate to="/dashboard" replace />;
   }
 
-  const tx = getMergedTransactions(coin).find(t => t.txid === txid);
+  const tx = getMergedTransactions(coin).find(x => x.txid === txid);
   if (!tx) {
     return <Navigate to={`/coins/${coin}`} replace />;
   }
@@ -62,7 +65,7 @@ export function TxDetailScreen() {
             color: 'var(--color-text-secondary)',
             marginBottom: 'var(--space-sm)',
           }}>
-          {tx.direction === 'in' ? 'Received' : 'Sent'}
+          {tx.direction === 'in' ? t('txDetail.received') : t('txDetail.sent')}
         </div>
         <div
           style={{
@@ -79,35 +82,35 @@ export function TxDetailScreen() {
       </div>
 
       <DetailRow
-        label={copied ? 'Transaction ID (copied ✓)' : 'Transaction ID'}
+        label={copied ? `${t('txDetail.transactionId')} (${t('common.copied')} ✓)` : t('txDetail.transactionId')}
         value={tx.txid}
         mono
         onClick={handleCopyTxid}
       />
-      {tx.from && <DetailRow label="From" value={tx.from} mono />}
-      {tx.to && <DetailRow label="To" value={tx.to} mono />}
+      {tx.from && <DetailRow label={t('txDetail.from')} value={tx.from} mono />}
+      {tx.to && <DetailRow label={t('txDetail.to')} value={tx.to} mono />}
       {tx.fee && tx.fee !== '0' && (
         <DetailRow
-          label="Fee"
+          label={t('txDetail.fee')}
           value={`${formatCoinBalance(tx.fee, coin)} ${config.ticker}`}
         />
       )}
       {tx.confirmations > 0 && (
         <DetailRow
-          label="Confirmations"
+          label={t('txDetail.confirmations')}
           value={String(tx.confirmations)}
         />
       )}
       {tx.timestamp > 0 && (
         <DetailRow
-          label="Time"
-          value={new Date(tx.timestamp * 1000).toLocaleString()}
+          label={t('txDetail.time')}
+          value={new Date(tx.timestamp * 1000).toLocaleString(localeTag)}
         />
       )}
-      <DetailRow label="Coin" value={`${config.name} (${config.ticker})`} />
+      <DetailRow label={t('txDetail.coin')} value={`${config.name} (${config.ticker})`} />
       <DetailRow
-        label="Direction"
-        value={tx.direction === 'in' ? 'Incoming' : 'Outgoing'}
+        label={t('txDetail.direction')}
+        value={tx.direction === 'in' ? t('txDetail.incoming') : t('txDetail.outgoing')}
       />
     </div>
   );

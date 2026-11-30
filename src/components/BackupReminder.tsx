@@ -2,10 +2,12 @@ import {useEffect, useRef, useState} from 'react';
 import {Avatar} from './Avatar';
 import {BackupPrikeyDialog} from './BackupPrikeyDialog';
 import {useAccountStore} from '../store/account-store';
+import {useT} from '../i18n';
 
 // Prompts once per key per session when the user enters an identity whose
 // prikey has never been revealed or exported.
 export function BackupReminder() {
+  const t = useT();
   const keys = useAccountStore(s => s.keys);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
   const isLoggedIn = useAccountStore(s => s.isLoggedIn);
@@ -48,13 +50,12 @@ export function BackupReminder() {
         <div className="backup-dialog-head">
           <Avatar address={promptKeyId} size={44} />
           <h2 style={{margin: 0, fontSize: 'var(--font-lg)'}}>
-            Back up this prikey
+            {t('backup.reminderTitle')}
           </h2>
         </div>
         <div className="addr">{promptKeyId}</div>
         <div className="warn-text">
-          This identity's prikey has never been backed up. If you lose this
-          device or forget your password, the coins on it are gone for good.
+          {t('backup.reminderMsg')}
         </div>
         <button
           className="btn"
@@ -63,13 +64,13 @@ export function BackupReminder() {
             setBackupKeyId(promptKeyId);
             setPromptKeyId(null);
           }}>
-          Back Up Now
+          {t('backup.backupNow')}
         </button>
         <button
           className="btn-ghost"
           style={{width: '100%', marginTop: 'var(--space-sm)'}}
           onClick={() => setPromptKeyId(null)}>
-          Later
+          {t('backup.later')}
         </button>
       </div>
     </div>

@@ -4,10 +4,12 @@ import {useAccountStore} from '../store/account-store';
 import {useWalletStore} from '../store/wallet-store';
 import {Avatar} from '../components/Avatar';
 import {formatAddress} from '../utils/format';
+import {useT} from '../i18n';
 
 const HOLD_MS = 3000;
 
 export function KeyListScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const keys = useAccountStore(s => s.keys);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
@@ -71,7 +73,7 @@ export function KeyListScreen() {
     <div>
       <div style={{marginBottom: 'var(--space-lg)'}}>
         <h1 className="page-title" style={{marginBottom: 'var(--space-xs)'}}>
-          Keys
+          {t('keyList.title')}
         </h1>
         {currentAccount && (
           <div
@@ -80,15 +82,15 @@ export function KeyListScreen() {
               fontSize: 'var(--font-sm)',
               color: 'var(--color-text-secondary)',
             }}>
-            Account: {currentAccount.id}
+            {t('keyList.account', {id: currentAccount.id})}
           </div>
         )}
       </div>
 
       {keys.length === 0 ? (
         <div className="empty-state">
-          <div style={{fontSize: 'var(--font-lg)'}}>No keys yet</div>
-          <div style={{marginTop: 'var(--space-xs)'}}>Add a key to get started</div>
+          <div style={{fontSize: 'var(--font-lg)'}}>{t('keyList.emptyTitle')}</div>
+          <div style={{marginTop: 'var(--space-xs)'}}>{t('keyList.emptySubtitle')}</div>
         </div>
       ) : (
         keys.map(item => {
@@ -100,22 +102,22 @@ export function KeyListScreen() {
               onClick={() => handleSelectKey(item.id)}>
               <div className="key-header">
                 <div className="key-header-right">
-                  {isActive && <span className="active-badge">Active</span>}
+                  {isActive && <span className="active-badge">{t('keyList.active')}</span>}
                   <span className="key-label">
-                    {item.isWatchOnly ? 'Watch Only' : 'Full Access'}
+                    {item.isWatchOnly ? t('keyList.watchOnly') : t('keyList.fullAccess')}
                   </span>
                   {!item.isWatchOnly && (
                     <span
                       className={`backup-badge${
                         item.backedUp ? ' done' : ' pending'
                       }`}>
-                      {item.backedUp ? 'Backed Up' : 'Not Backed Up'}
+                      {item.backedUp ? t('backup.badgeBackedUp') : t('backup.badgeNotBackedUp')}
                     </span>
                   )}
                 </div>
                 <button
                   className="delete-btn"
-                  title="Remove key"
+                  title={t('keyList.removeKeyTooltip')}
                   onClick={e => {
                     e.stopPropagation();
                     setDeleteTarget(item.id);
@@ -140,7 +142,7 @@ export function KeyListScreen() {
         className="btn"
         style={{width: '100%', padding: '10px 16px', marginTop: 'var(--space-md)'}}
         onClick={() => navigate('/keys/add')}>
-        + Add Key
+        {t('keyList.addKey')}
       </button>
 
       {deleteTarget && (
@@ -151,16 +153,15 @@ export function KeyListScreen() {
             setDeleteTarget(null);
           }}>
           <div className="modal-panel" onClick={e => e.stopPropagation()}>
-            <h2>Remove Key</h2>
+            <h2>{t('keyList.removeTitle')}</h2>
             <div className="addr">{deleteTarget}</div>
             {isLastKey && (
               <div className="warn-text">
-                This is the last key. Removing it will delete this account and log
-                you out.
+                {t('keyList.lastKeyWarning')}
               </div>
             )}
             <div className="hint-text">
-              Hold the button for {HOLD_MS / 1000} seconds to confirm
+              {t('keyList.holdHint')}
             </div>
             <button
               className="hold-btn"
@@ -175,10 +176,12 @@ export function KeyListScreen() {
               />
               <span className="hold-label">
                 {holdProgress >= 1
-                  ? 'Removing…'
+                  ? t('keyList.removing')
                   : holdProgress > 0
-                  ? `Hold ${Math.ceil(HOLD_MS / 1000 - holdProgress * (HOLD_MS / 1000))}s…`
-                  : 'Hold to Remove'}
+                  ? t('keyList.holdCountdown', {
+                      seconds: Math.ceil(HOLD_MS / 1000 - holdProgress * (HOLD_MS / 1000)),
+                    })
+                  : t('keyList.holdToRemove')}
               </span>
             </button>
             <button
@@ -188,7 +191,7 @@ export function KeyListScreen() {
                 cancelHold();
                 setDeleteTarget(null);
               }}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>

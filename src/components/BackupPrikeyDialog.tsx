@@ -4,6 +4,7 @@ import {Avatar} from './Avatar';
 import {useAccountStore} from '../store/account-store';
 import {bytesToHex, encodeWIF} from '../crypto/encoding';
 import {encryptToHex} from '../crypto/aes';
+import {useT} from '../i18n';
 
 interface Props {
   keyId: string;
@@ -15,6 +16,7 @@ interface Props {
 // disabled until the user has actually revealed or copied the key, so it can't
 // be clicked past without the material ever being shown.
 export function BackupPrikeyDialog({keyId, onClose}: Props) {
+  const t = useT();
   const keys = useAccountStore(s => s.keys);
   const currentAccount = useAccountStore(s => s.currentAccount);
   const markKeyBackedUp = useAccountStore(s => s.markKeyBackedUp);
@@ -67,10 +69,10 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
         <div className="backup-dialog-head">
           <Avatar address={keyId} size={44} />
           <div>
-            <h2 style={{margin: 0, fontSize: 'var(--font-lg)'}}>Backup Prikey</h2>
+            <h2 style={{margin: 0, fontSize: 'var(--font-lg)'}}>{t('settings.backupTitle')}</h2>
             <span
               className={`backup-badge${entry?.backedUp ? ' done' : ' pending'}`}>
-              {entry?.backedUp ? 'Backed Up' : 'Not Backed Up'}
+              {entry?.backedUp ? t('backup.badgeBackedUp') : t('backup.badgeNotBackedUp')}
             </span>
           </div>
         </div>
@@ -79,7 +81,7 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
 
         {!privateKey ? (
           <div className="empty-state" style={{padding: 'var(--space-md) 0'}}>
-            This key is watch-only — there is no prikey to back up.
+            {t('backup.watchOnlyNoPrikey')}
           </div>
         ) : (
           <>
@@ -97,7 +99,7 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
             </div>
 
             <button className="reveal-btn" onClick={handleReveal}>
-              {revealed ? 'Hide Prikey' : 'Reveal Prikey'}
+              {revealed ? t('backup.hidePrikey') : t('backup.revealPrikey')}
             </button>
 
             {revealed && (
@@ -111,7 +113,7 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
               className="btn"
               style={{width: '100%', padding: '8px 16px'}}
               onClick={handleCopyCipher}>
-              {cipherCopied ? 'Copied ✓' : 'Copy Cipher'}
+              {cipherCopied ? `${t('common.copied')} ✓` : t('backup.copyCipher')}
             </button>
             <p
               style={{
@@ -121,23 +123,22 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
                 textAlign: 'center',
                 lineHeight: 1.4,
               }}>
-              Copies the password-encrypted prikey as JSON. Safe to store —
-              requires your password to decrypt.
+              {t('backup.cipherHint')}
             </p>
 
             {!entry?.backedUp && (
               <div className="confirm-backup">
                 <div className="hint-text" style={{marginBottom: 'var(--space-sm)'}}>
                   {exposed
-                    ? 'Store it somewhere only you can reach, then confirm.'
-                    : 'Reveal or copy the prikey first.'}
+                    ? t('backup.confirmHintExposed')
+                    : t('backup.confirmHint')}
                 </div>
                 <button
                   className="btn"
                   style={{width: '100%', padding: '8px 16px'}}
                   disabled={!exposed}
                   onClick={() => void markKeyBackedUp(keyId)}>
-                  I've Saved It
+                  {t('backup.confirmSaved')}
                 </button>
               </div>
             )}
@@ -148,7 +149,7 @@ export function BackupPrikeyDialog({keyId, onClose}: Props) {
           className="btn-ghost"
           style={{width: '100%', marginTop: 'var(--space-md)'}}
           onClick={onClose}>
-          Close
+          {t('common.close')}
         </button>
       </div>
     </div>

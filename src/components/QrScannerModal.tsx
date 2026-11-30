@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import jsQR from 'jsqr';
+import {useT} from '../i18n';
 
 type Tab = 'camera' | 'image';
 
@@ -56,6 +57,7 @@ async function decodeImageFile(file: File): Promise<string | null> {
 }
 
 export function QrScannerModal({title, hint, onResult, onClose}: Props) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>('camera');
   const [cameraError, setCameraError] = useState('');
   const [imageError, setImageError] = useState('');
@@ -79,10 +81,10 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
       if (text) {
         resultRef.current(text);
       } else {
-        setImageError('No QR code found in that image.');
+        setImageError(t('scanner.noQrInImage'));
       }
     } catch {
-      setImageError('Could not read that file as an image.');
+      setImageError(t('scanner.badImage'));
     }
   }, []);
 
@@ -114,7 +116,7 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
         if (!cancelled) {
-          setCameraError('This system has no camera available.');
+          setCameraError(t('scanner.noCameraSystem'));
           setStarting(false);
         }
         return;
@@ -144,10 +146,10 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
         const name = (err as DOMException)?.name;
         setCameraError(
           name === 'NotAllowedError'
-            ? 'Camera access was denied. Allow it in System Settings › Privacy & Security › Camera, or scan an image file instead.'
+            ? t('scanner.cameraDeniedMac')
             : name === 'NotFoundError'
-            ? 'No camera was found. Scan an image file instead.'
-            : `Camera unavailable: ${(err as Error).message}`,
+            ? t('scanner.noCameraFound')
+            : t('scanner.cameraUnavailable', {error: (err as Error).message}),
         );
         setStarting(false);
       }
@@ -204,12 +206,12 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
           <button
             className={`pill${tab === 'camera' ? ' active' : ''}`}
             onClick={() => setTab('camera')}>
-            Camera
+            {t('scanner.tabCamera')}
           </button>
           <button
             className={`pill${tab === 'image' ? ' active' : ''}`}
             onClick={() => setTab('image')}>
-            Image
+            {t('scanner.tabImage')}
           </button>
         </div>
 
@@ -219,7 +221,7 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
             <div className="scanner-reticle" />
             {(starting || cameraError) && (
               <div className="scanner-overlay">
-                {cameraError || 'Starting camera…'}
+                {cameraError || t('scanner.startingCamera')}
               </div>
             )}
           </div>
@@ -239,10 +241,10 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
             }}
             onClick={() => fileInputRef.current?.click()}>
             <div className="scanner-drop-title">
-              Drop a QR image here, or click to choose one
+              {t('scanner.dropTitle')}
             </div>
             <div className="scanner-drop-sub">
-              ⌘V also works — paste a screenshot, or paste the text directly.
+              {t('scanner.dropSub')}
             </div>
           </div>
         )}
@@ -275,7 +277,7 @@ export function QrScannerModal({title, hint, onResult, onClose}: Props) {
             marginTop: 'var(--space-md)',
           }}
           onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>

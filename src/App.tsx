@@ -32,6 +32,7 @@ import {AddKeyScreen} from './screens/AddKeyScreen';
 import {SwapListScreen} from './screens/SwapListScreen';
 import {SwapDetailScreen} from './screens/SwapDetailScreen';
 import {SwapOrderScreen} from './screens/SwapOrderScreen';
+import {translate, useI18nStore} from './i18n';
 
 const DEFAULT_FCH_API = 'https://freecash.info/APIP';
 
@@ -139,7 +140,7 @@ export default function App() {
   }, [setKeystoreManager, loadAvailableAccounts, loadSettings]);
 
   if (!booted) {
-    return <div className="loading-shell">Loading…</div>;
+    return <div className="loading-shell">{translate(useI18nStore.getState().lang, 'common.loading')}</div>;
   }
 
   return (

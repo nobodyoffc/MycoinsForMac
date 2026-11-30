@@ -9,13 +9,8 @@ import {useAccountStore} from '../store/account-store';
 import {useWalletStore} from '../store/wallet-store';
 import type {SwapService} from './SwapListScreen';
 import {snapshotIncoming, useSwapStore} from '../store/swap-store';
-import {SWAP_ACT_SUFFIX, SwapSpecialAct, specialSwapAct} from '../utils/swap-act';
-
-const SPECIAL_ACT_NAME: Record<SwapSpecialAct, string> = {
-  addLp: 'ADD LIQUIDITY (LP)',
-  withdrawLp: 'WITHDRAW LIQUIDITY (LP)',
-  donate: 'a DONATION to the pool',
-};
+import {SWAP_ACT_SUFFIX, specialSwapAct} from '../utils/swap-act';
+import {useT} from '../i18n';
 
 const TICKER_MAP: Record<string, CoinType> = {
   btc: CoinType.BTC,
@@ -48,6 +43,7 @@ function toRaw(human: string, decimals: number): number {
 }
 
 export function SwapDetailScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const service = (location.state as {service?: SwapService} | null)?.service;
@@ -162,22 +158,25 @@ export function SwapDetailScreen() {
   const handleSwap = () => {
     setModalError('');
     if (!inputAmount || parseFloat(inputAmount) <= 0) {
-      window.alert('Please enter an amount');
+      window.alert(t('swapDetail.enterAmount'));
       return;
     }
     if (!sendCoin) {
-      window.alert(`${sendTick} is not supported`);
+      window.alert(t('swapDetail.coinNotSupported', {tick: sendTick}));
       return;
     }
     const act = specialSwapAct(inputAmount);
     if (act) {
       window.alert(
-        `Sending stopped\n\nAn amount ending in ${SWAP_ACT_SUFFIX[act]} (at 8 decimals) is treated by the swap service as ${SPECIAL_ACT_NAME[act]}, not a swap.\n\nPlease change the amount slightly.`,
+        `${t('swapDetail.specialActTitle')}\n\n${t('swapDetail.specialActMsg', {
+          suffix: SWAP_ACT_SUFFIX[act],
+          act: t(`swapDetail.specialAct.${act}`),
+        })}`,
       );
       return;
     }
     if (activeKey?.isWatchOnly) {
-      window.alert('Cannot swap from a watch-only key');
+      window.alert(t('swapDetail.watchOnlyError'));
       return;
     }
     setPassword('');
@@ -186,11 +185,11 @@ export function SwapDetailScreen() {
 
   const handleConfirmSwap = async () => {
     if (!password.trim()) {
-      setModalError('Please enter your password');
+      setModalError(t('swapDetail.enterPassword'));
       return;
     }
     if (!currentAccount || !verifyPassword(password, currentAccount.id)) {
-      setModalError('Incorrect password');
+      setModalError(t('swapDetail.incorrectPassword'));
       return;
     }
     if (!sendCoin || !activeKey?.privateKey) return;
@@ -251,12 +250,18 @@ export function SwapDetailScreen() {
         navigate(`/swaps/orders/${result.txid}`, {replace: true});
       } else {
         window.alert(
-          `Swap Submitted\n\nSent ${inputAmount} ${sendTick} to swap pool.\nExpected: ~${outputAmount} ${receiveTick}\nTXID: ${result.txid}`,
+          `${t('swapDetail.swapSubmitted')}\n\n${t('swapDetail.swapSubmittedMsg', {
+            inputAmount,
+            sendTick,
+            outputAmount,
+            receiveTick,
+            txid: result.txid,
+          })}`,
         );
         navigate('/swaps');
       }
     } catch (err) {
-      window.alert(`Swap Failed: ${(err as Error).message}`);
+      window.alert(`${t('swapDetail.swapFailed')}: ${(err as Error).message}`);
     } finally {
       setSending(false);
       setPassword('');
@@ -274,10 +279,10 @@ export function SwapDetailScreen() {
         </div>
       </div>
 
-      <div className="section-title" style={{marginTop: 0}}>Pool Reserves</div>
+      <div className="section-title" style={{marginTop: 0}}>{t('swapDetail.poolReserves')}</div>
       {loadingPool ? (
         <div className="empty-state" style={{padding: 'var(--space-md) 0'}}>
-          Loading pool…
+          {t('swapDetail.loadingPool')}
         </div>
       ) : (
         <div className="pool-row">
@@ -293,7 +298,7 @@ export function SwapDetailScreen() {
       )}
       {price > 0 && (
         <div className="price-text">
-          1 {sendTick} ≈ {price.toFixed(6)} {receiveTick}
+          {t('swapDetail.priceLine', {sendTick, price: price.toFixed(6), receiveTick})}
         </div>
       )}
 
@@ -320,11 +325,11 @@ export function SwapDetailScreen() {
 
       <div className="my-bal-row">
         <div className="my-bal-item">
-          <div className="label">My {gTick}</div>
+          <div className="label">{t('swapDetail.myCoin', {tick: gTick})}</div>
           <div className="val">{toHuman(myGoodsRaw, gDecimals)}</div>
         </div>
         <div className="my-bal-item">
-          <div className="label">My {mTick}</div>
+          <div className="label">{t('swapDetail.myCoin', {tick: mTick})}</div>
           <div className="val">{toHuman(myMoneyRaw, mDecimals)}</div>
         </div>
       </div>
@@ -337,11 +342,11 @@ export function SwapDetailScreen() {
             alignItems: 'center',
             marginBottom: 'var(--space-xs)',
           }}>
-          <label style={{margin: 0}}>You send ({sendTick})</label>
+          <label style={{margin: 0}}>{t('swapDetail.youSend', {tick: sendTick})}</label>
           <button
             className="max-btn"
             onClick={() => calculate(toHuman(mySendRaw, sendDecimals))}>
-            MAX
+            {t('swapDetail.max')}
           </button>
         </div>
         <input
@@ -355,18 +360,18 @@ export function SwapDetailScreen() {
       </div>
 
       <div className="form-group">
-        <label>You receive (estimated, {receiveTick})</label>
+        <label>{t('swapDetail.youReceive', {tick: receiveTick})}</label>
         <div className="output-box">{outputAmount || '0'}</div>
       </div>
 
       <div className="fee-row">
-        <span className="fee-label">Total fee</span>
+        <span className="fee-label">{t('swapDetail.totalFee')}</span>
         <span>{(swapFeeRate * 100).toFixed(1)}%</span>
       </div>
       <div
         className="fee-row"
         style={{marginBottom: 'var(--space-lg)'}}>
-        <span className="fee-label">Confirmations needed</span>
+        <span className="fee-label">{t('swapDetail.confirmationsNeeded')}</span>
         <span>{direction === 'buyMoney' ? p.gConfirm : p.mConfirm}</span>
       </div>
 
@@ -375,16 +380,15 @@ export function SwapDetailScreen() {
         style={{width: '100%', padding: '10px 16px'}}
         onClick={handleSwap}
         disabled={sending || loadingPool}>
-        {sending ? 'Sending…' : `Swap ${sendTick} → ${receiveTick}`}
+        {sending ? t('send.sending') : t('swapDetail.swapAction', {sendTick, receiveTick})}
       </button>
 
       {showConfirm && (
         <div className="modal-backdrop" onClick={() => setShowConfirm(false)}>
           <div className="modal-panel" onClick={e => e.stopPropagation()}>
-            <h2>Confirm Swap</h2>
+            <h2>{t('swapDetail.confirmSwap')}</h2>
             <div className="desc">
-              Send {inputAmount} {sendTick} → receive ~{outputAmount}{' '}
-              {receiveTick}
+              {t('swapDetail.confirmDesc', {inputAmount, sendTick, outputAmount, receiveTick})}
             </div>
             <input
               type="password"
@@ -392,7 +396,7 @@ export function SwapDetailScreen() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleConfirmSwap()}
-              placeholder="Enter password"
+              placeholder={t('swapDetail.enterPasswordPlaceholder')}
               style={{
                 width: '100%',
                 padding: '10px 12px',
@@ -415,7 +419,7 @@ export function SwapDetailScreen() {
               className="btn"
               style={{width: '100%', marginBottom: 'var(--space-sm)'}}
               onClick={handleConfirmSwap}>
-              Confirm
+              {t('common.confirm')}
             </button>
             <button
               className="btn-ghost"
@@ -424,7 +428,7 @@ export function SwapDetailScreen() {
                 setShowConfirm(false);
                 setPassword('');
               }}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>

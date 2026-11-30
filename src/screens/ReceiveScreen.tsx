@@ -5,8 +5,10 @@ import {useWalletStore} from '../store/wallet-store';
 import {COINS} from '../coins/registry';
 import {coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
+import {useT} from '../i18n';
 
 export function ReceiveScreen() {
+  const t = useT();
   const {coin: coinParam} = useParams();
   const coin = parseCoin(coinParam);
   const balance = useWalletStore(s => (coin ? s.balances[coin] : null));
@@ -33,7 +35,7 @@ export function ReceiveScreen() {
         className="coin-hero"
         style={{background: color + '15', paddingTop: 'var(--space-lg)'}}>
         <div className="coin-hero-name" style={{fontWeight: 700}}>
-          Receive {config.name}
+          {t('receive.title', {coin: config.name})}
         </div>
       </div>
 
@@ -60,7 +62,7 @@ export function ReceiveScreen() {
               justifyContent: 'center',
               color: 'var(--color-text-light)',
             }}>
-            No address
+            {t('receive.noAddress')}
           </div>
         )}
       </div>
@@ -72,7 +74,7 @@ export function ReceiveScreen() {
             color: 'var(--color-text-secondary)',
             marginBottom: 'var(--space-sm)',
           }}>
-          {config.ticker} Address
+          {t('receive.addressLabel', {ticker: config.ticker})}
         </div>
         <div
           className="mono"
@@ -89,7 +91,7 @@ export function ReceiveScreen() {
         className="btn"
         style={{background: color, width: '100%', padding: '10px 16px'}}
         onClick={handleCopy}>
-        {copied ? 'Copied ✓' : 'Copy Address'}
+        {copied ? `${t('common.copied')} ✓` : t('receive.copyAddress')}
       </button>
     </div>
   );

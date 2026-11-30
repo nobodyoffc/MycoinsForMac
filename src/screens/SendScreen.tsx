@@ -10,8 +10,10 @@ import {formatCoinBalance, coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
 import {parsePaymentTarget} from '../utils/scan-parse';
 import {ScanField} from '../components/ScanField';
+import {useT} from '../i18n';
 
 export function SendScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const {coin: coinParam} = useParams();
   const coin = parseCoin(coinParam);
@@ -65,15 +67,15 @@ export function SendScreen() {
   const openPasswordModal = () => {
     setError('');
     if (!recipient.trim()) {
-      setError('Please enter a recipient address');
+      setError(t('send.enterRecipient'));
       return;
     }
     if (!amount.trim() || parseFloat(amount) <= 0) {
-      setError('Please enter a valid amount');
+      setError(t('send.enterValidAmount'));
       return;
     }
     if (activeKey?.isWatchOnly) {
-      setError('Cannot send from a watch-only key');
+      setError(t('send.watchOnly'));
       return;
     }
     setPassword('');
@@ -83,11 +85,11 @@ export function SendScreen() {
 
   const handleConfirmSend = async () => {
     if (!password.trim()) {
-      setModalError('Please enter your password');
+      setModalError(t('send.enterPassword'));
       return;
     }
     if (!currentAccount || !verifyPassword(password, currentAccount.id)) {
-      setModalError('Incorrect password');
+      setModalError(t('send.incorrectPassword'));
       return;
     }
     setShowPasswordModal(false);
@@ -124,7 +126,7 @@ export function SendScreen() {
 
       setSendResult({
         success: true,
-        message: 'Transaction broadcast successfully.',
+        message: t('send.broadcastOk'),
         txid: result.txid,
       });
     } catch (err) {
@@ -132,7 +134,7 @@ export function SendScreen() {
       // dedicated window so the user can read why the broadcast failed.
       setSendResult({
         success: false,
-        message: (err as Error).message || 'Unknown error',
+        message: (err as Error).message || t('send.unknownError'),
       });
     } finally {
       setLoading(false);
@@ -144,31 +146,33 @@ export function SendScreen() {
     <div>
       <div className="coin-hero" style={{background: color + '15'}}>
         <div className="coin-hero-name" style={{fontWeight: 700}}>
-          Send {config.name}
+          {t('send.sendCoin', {name: config.name})}
         </div>
         <div
           style={{
             color: 'var(--color-text-secondary)',
             marginTop: 'var(--space-xs)',
           }}>
-          Available: {formatCoinBalance(balance.balanceRaw, coin)}{' '}
-          {config.ticker}
+          {t('send.available', {
+            balance: formatCoinBalance(balance.balanceRaw, coin),
+            ticker: config.ticker,
+          })}
         </div>
       </div>
 
       <div className="form-group">
-        <label htmlFor="to">Recipient Address</label>
+        <label htmlFor="to">{t('send.recipientAddress')}</label>
         <ScanField
           variant="inline"
-          title={`Scan ${config.ticker} Address`}
-          hint="Point the camera at the recipient's QR code, or scan an image of one."
+          title={t('send.scanAddressTitle', {ticker: config.ticker})}
+          hint={t('send.scanAddressHint')}
           onScan={handleScanRecipient}>
           <input
             id="to"
             className="mono"
             value={recipient}
             onChange={e => setRecipient(e.target.value)}
-            placeholder={`Enter ${config.ticker} address`}
+            placeholder={t('send.enterAddress', {ticker: config.ticker})}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -177,7 +181,7 @@ export function SendScreen() {
       </div>
 
       <div className="form-group">
-        <label htmlFor="amt">Amount ({config.ticker})</label>
+        <label htmlFor="amt">{t('send.amountLabel', {ticker: config.ticker})}</label>
         <input
           id="amt"
           type="text"
@@ -190,22 +194,22 @@ export function SendScreen() {
 
       {coin === CoinType.FCH && (
         <div className="form-group">
-          <label htmlFor="memo">Note (OP_RETURN)</label>
+          <label htmlFor="memo">{t('send.memoLabel')}</label>
           <ScanField
             variant="corner"
-            title="Scan Note (OP_RETURN)"
-            hint="Scan a QR code holding the text to record on-chain."
+            title={t('send.scanMemoTitle')}
+            hint={t('send.scanMemoHint')}
             onScan={handleScanMemo}>
             <textarea
               id="memo"
               rows={3}
               value={memo}
               onChange={e => setMemoWithinLimit(e.target.value)}
-              placeholder="Optional message to record on-chain"
+              placeholder={t('send.memoPlaceholder')}
             />
           </ScanField>
           <small style={{color: 'var(--text-secondary)'}}>
-            {new TextEncoder().encode(memo).length} / 4092 bytes
+            {t('send.memoBytes', {n: new TextEncoder().encode(memo).length})}
           </small>
         </div>
       )}
@@ -218,9 +222,9 @@ export function SendScreen() {
               color: 'var(--color-text-secondary)',
               marginBottom: 'var(--space-xs)',
             }}>
-            Fee Rate
+            {t('send.feeRate')}
           </div>
-          <div>Auto (fetched from network)</div>
+          <div>{t('send.feeAuto')}</div>
         </div>
       )}
 
@@ -239,7 +243,7 @@ export function SendScreen() {
         style={{background: color, width: '100%', padding: '10px 16px'}}
         onClick={openPasswordModal}
         disabled={loading}>
-        {loading ? 'Sending…' : `Send ${config.ticker}`}
+        {loading ? t('send.sending') : t('send.sendTicker', {ticker: config.ticker})}
       </button>
 
       {showPasswordModal && (
@@ -247,9 +251,9 @@ export function SendScreen() {
           className="modal-backdrop"
           onClick={() => setShowPasswordModal(false)}>
           <div className="modal-panel" onClick={e => e.stopPropagation()}>
-            <h2>Confirm Password</h2>
+            <h2>{t('send.confirmPassword')}</h2>
             <div className="desc">
-              Send {amount} {config.ticker} to:
+              {t('send.sendTo', {amount, ticker: config.ticker})}
             </div>
             <div className="addr">{recipient}</div>
             <input
@@ -258,7 +262,7 @@ export function SendScreen() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleConfirmSend()}
-              placeholder="Enter your password"
+              placeholder={t('send.passwordPlaceholder')}
               style={{
                 width: '100%',
                 padding: '10px 12px',
@@ -286,7 +290,7 @@ export function SendScreen() {
                 marginBottom: 'var(--space-sm)',
               }}
               onClick={handleConfirmSend}>
-              Confirm Send
+              {t('send.confirmSend')}
             </button>
             <button
               className="btn-ghost"
@@ -295,7 +299,7 @@ export function SendScreen() {
                 setShowPasswordModal(false);
                 setPassword('');
               }}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>
@@ -316,7 +320,7 @@ export function SendScreen() {
                   ? 'var(--color-text)'
                   : 'var(--color-error)',
               }}>
-              {sendResult.success ? 'Transaction Sent' : 'Send Failed'}
+              {sendResult.success ? t('send.transactionSent') : t('send.sendFailed')}
             </h2>
             <div className="desc">{sendResult.message}</div>
             {sendResult.txid && (
@@ -327,7 +331,7 @@ export function SendScreen() {
                     color: 'var(--color-text-secondary)',
                     marginTop: 'var(--space-sm)',
                   }}>
-                  TXID
+                  {t('send.txidLabel')}
                 </div>
                 <div className="addr mono">{sendResult.txid}</div>
               </>
@@ -344,7 +348,7 @@ export function SendScreen() {
                 setSendResult(null);
                 if (wasSuccess) navigate(`/coins/${coin}`);
               }}>
-              {sendResult.success ? 'Done' : 'Close'}
+              {sendResult.success ? t('common.done') : t('common.close')}
             </button>
           </div>
         </div>

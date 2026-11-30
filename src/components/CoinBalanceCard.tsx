@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {CoinType} from '../coins/types';
 import {COINS} from '../coins/registry';
 import {formatAddress, coinColor} from '../utils/format';
+import {useT} from '../i18n';
 
 const ERC20_COINS: CoinType[] = [CoinType.USDT, CoinType.USDC];
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function CoinBalanceCard({coin, balance, address, onClick}: Props) {
+  const t = useT();
   const config = COINS[coin];
   const color = coinColor(coin);
   const [copied, setCopied] = useState(false);
@@ -47,7 +49,7 @@ export function CoinBalanceCard({coin, balance, address, onClick}: Props) {
         <div className="amount">{balance}</div>
         <div className="ticker">{config.ticker}</div>
       </div>
-      {copied && <div className="toast-inline">Copied</div>}
+      {copied && <div className="toast-inline">{t('common.copied')}</div>}
     </div>
   );
 }

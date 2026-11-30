@@ -4,6 +4,7 @@ import {useAccountStore} from '../store/account-store';
 import {useWalletStore} from '../store/wallet-store';
 import {CoinBalanceCard} from '../components/CoinBalanceCard';
 import {CoinType} from '../coins/types';
+import {useT} from '../i18n';
 
 const COIN_ORDER: CoinType[] = [
   CoinType.BTC,
@@ -16,6 +17,7 @@ const COIN_ORDER: CoinType[] = [
 ];
 
 export function DashboardScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const keys = useAccountStore(s => s.keys);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
@@ -32,8 +34,8 @@ export function DashboardScreen() {
   useEffect(() => {
     if (!activeKey) return;
     initializeForKey(activeKey.addresses);
-    const t = setTimeout(() => refreshBalances(), 100);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => refreshBalances(), 100);
+    return () => clearTimeout(timer);
   }, [activeKeyId, activeKey, initializeForKey, refreshBalances]);
 
   return (
@@ -46,14 +48,14 @@ export function DashboardScreen() {
           marginBottom: 'var(--space-md)',
         }}>
         <h1 className="page-title" style={{margin: 0}}>
-          Coins
+          {t('dashboard.title')}
         </h1>
         <button
           className="btn-secondary"
           style={{borderRadius: 6, padding: '6px 12px'}}
           onClick={() => refreshBalances()}
           disabled={isLoading}>
-          {isLoading ? 'Refreshing…' : 'Refresh'}
+          {isLoading ? t('dashboard.refreshing') : t('dashboard.refresh')}
         </button>
       </div>
 

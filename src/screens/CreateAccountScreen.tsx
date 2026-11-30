@@ -2,8 +2,10 @@ import {useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 import {deriveAccountId} from '../account/account';
 import {useAccountStore} from '../store/account-store';
+import {useT} from '../i18n';
 
 export function CreateAccountScreen() {
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const createNewAccount = useAccountStore(s => s.createNewAccount);
@@ -18,11 +20,11 @@ export function CreateAccountScreen() {
 
   const handleCreate = async () => {
     if (!password.trim()) {
-      setError('Please enter a password');
+      setError(t('createAccount.enterPassword'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('createAccount.passwordsDoNotMatch'));
       return;
     }
     setError('');
@@ -39,35 +41,34 @@ export function CreateAccountScreen() {
   return (
     <div className="auth-card">
       <h1 style={{color: 'var(--color-text)', fontSize: 'var(--font-xxl)'}}>
-        Create Account
+        {t('createAccount.title')}
       </h1>
       <p className="subtitle">
-        Your password encrypts your private keys. A random key will be
-        generated automatically.
+        {t('createAccount.description')}
       </p>
 
-      <label htmlFor="pw">Password</label>
+      <label htmlFor="pw">{t('createAccount.passwordLabel')}</label>
       <input
         id="pw"
         type="password"
         value={password}
         onChange={e => setPassword(e.target.value)}
-        placeholder="Enter a strong password"
+        placeholder={t('createAccount.passwordPlaceholder')}
         autoFocus
       />
 
-      <label htmlFor="pw2">Confirm Password</label>
+      <label htmlFor="pw2">{t('createAccount.confirmPasswordLabel')}</label>
       <input
         id="pw2"
         type="password"
         value={confirmPassword}
         onChange={e => setConfirmPassword(e.target.value)}
-        placeholder="Confirm your password"
+        placeholder={t('createAccount.confirmPasswordPlaceholder')}
       />
 
       {accountId && (
         <div className="preview-box">
-          <div className="preview-label">Account ID</div>
+          <div className="preview-label">{t('createAccount.accountIdLabel')}</div>
           <div className="preview-value">{accountId}</div>
         </div>
       )}
@@ -78,11 +79,11 @@ export function CreateAccountScreen() {
         className="btn"
         onClick={handleCreate}
         disabled={loading}>
-        {loading ? 'Creating…' : 'Create Account'}
+        {loading ? t('createAccount.creating') : t('createAccount.createButton')}
       </button>
 
       <button className="btn-ghost" onClick={() => navigate('/login')}>
-        Back to Login
+        {t('createAccount.backToLogin')}
       </button>
     </div>
   );
