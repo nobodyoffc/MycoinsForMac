@@ -31,6 +31,7 @@ import {KeyListScreen} from './screens/KeyListScreen';
 import {AddKeyScreen} from './screens/AddKeyScreen';
 import {SwapListScreen} from './screens/SwapListScreen';
 import {SwapDetailScreen} from './screens/SwapDetailScreen';
+import {SwapOrderScreen} from './screens/SwapOrderScreen';
 
 const DEFAULT_FCH_API = 'https://freecash.info/APIP';
 
@@ -78,6 +79,7 @@ function AppRoutes() {
         <Route path="/keys" element={<KeyListScreen />} />
         <Route path="/keys/add" element={<AddKeyScreen />} />
         <Route path="/swaps" element={<SwapListScreen />} />
+        <Route path="/swaps/orders/:txid" element={<SwapOrderScreen />} />
         <Route path="/swaps/:id" element={<SwapDetailScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
       </Route>

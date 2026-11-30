@@ -8,6 +8,14 @@ import {verifyPassword} from '../account/account';
 import {useAccountStore} from '../store/account-store';
 import {useWalletStore} from '../store/wallet-store';
 import type {SwapService} from './SwapListScreen';
+import {snapshotIncoming, useSwapStore} from '../store/swap-store';
+import {SWAP_ACT_SUFFIX, SwapSpecialAct, specialSwapAct} from '../utils/swap-act';
+
+const SPECIAL_ACT_NAME: Record<SwapSpecialAct, string> = {
+  addLp: 'ADD LIQUIDITY (LP)',
+  withdrawLp: 'WITHDRAW LIQUIDITY (LP)',
+  donate: 'a DONATION to the pool',
+};
 
 const TICKER_MAP: Record<string, CoinType> = {
   btc: CoinType.BTC,
@@ -48,6 +56,7 @@ export function SwapDetailScreen() {
   const activeKeyId = useAccountStore(s => s.activeKeyId);
   const currentAccount = useAccountStore(s => s.currentAccount);
   const addPendingTx = useWalletStore(s => s.addPendingTx);
+  const addSwapOrder = useSwapStore(s => s.addOrder);
   const getDisplayBalance = useWalletStore(s => s.getDisplayBalance);
   const activeKey = keys.find(k => k.id === activeKeyId);
 
@@ -108,6 +117,8 @@ export function SwapDetailScreen() {
   const sendCoin = direction === 'buyMoney' ? goodsCoin : moneyCoin;
   const sendAddr = direction === 'buyMoney' ? p.gAddr : p.mAddr;
   const sendDecimals = direction === 'buyMoney' ? gDecimals : mDecimals;
+  const receiveCoin = direction === 'buyMoney' ? moneyCoin : goodsCoin;
+  const receiveDecimals = direction === 'buyMoney' ? mDecimals : gDecimals;
 
   const myGoodsRaw = goodsCoin ? Number(getDisplayBalance(goodsCoin)) : 0;
   const myMoneyRaw = moneyCoin ? Number(getDisplayBalance(moneyCoin)) : 0;
@@ -158,6 +169,13 @@ export function SwapDetailScreen() {
       window.alert(`${sendTick} is not supported`);
       return;
     }
+    const act = specialSwapAct(inputAmount);
+    if (act) {
+      window.alert(
+        `Sending stopped\n\nAn amount ending in ${SWAP_ACT_SUFFIX[act]} (at 8 decimals) is treated by the swap service as ${SPECIAL_ACT_NAME[act]}, not a swap.\n\nPlease change the amount slightly.`,
+      );
+      return;
+    }
     if (activeKey?.isWatchOnly) {
       window.alert('Cannot swap from a watch-only key');
       return;
@@ -180,6 +198,13 @@ export function SwapDetailScreen() {
     setShowConfirm(false);
     setSending(true);
     try {
+      const receiveAddress = receiveCoin ? activeKey.addresses[receiveCoin] : '';
+      // Snapshot incoming txs before broadcasting so a later new one can be
+      // recognised as the payout.
+      const baselineTxids =
+        receiveCoin && receiveAddress
+          ? await snapshotIncoming(receiveCoin, receiveAddress)
+          : null;
       const result = await sendTransaction({
         coin: sendCoin,
         fromAddress: activeKey.addresses[sendCoin],
@@ -200,10 +225,36 @@ export function SwapDetailScreen() {
         balanceAtSend:
           sendBalance?.status === 'ok' ? sendBalance.balanceRaw : undefined,
       });
-      window.alert(
-        `Swap Submitted\n\nSent ${inputAmount} ${sendTick} to swap pool.\nExpected: ~${outputAmount} ${receiveTick}\nTXID: ${result.txid}`,
-      );
-      navigate('/swaps');
+      if (receiveCoin && receiveAddress) {
+        addSwapOrder({
+          id: result.txid,
+          keyId: activeKey.id,
+          createdAt: Date.now(),
+          serviceId: service.id,
+          serviceName: service.stdName,
+          dealer: service.dealer,
+          gTick,
+          mTick,
+          sendCoin,
+          sendAddress: activeKey.addresses[sendCoin],
+          sendAmountRaw: String(rawAmount),
+          poolAddress: sendAddr,
+          confirmsNeeded:
+            parseInt(direction === 'buyMoney' ? p.gConfirm : p.mConfirm, 10) || 1,
+          depositSeen: false,
+          depositConfirms: 0,
+          receiveCoin,
+          receiveAddress,
+          expectedRaw: String(toRaw(outputAmount || '0', receiveDecimals)),
+          baselineTxids,
+        });
+        navigate(`/swaps/orders/${result.txid}`, {replace: true});
+      } else {
+        window.alert(
+          `Swap Submitted\n\nSent ${inputAmount} ${sendTick} to swap pool.\nExpected: ~${outputAmount} ${receiveTick}\nTXID: ${result.txid}`,
+        );
+        navigate('/swaps');
+      }
     } catch (err) {
       window.alert(`Swap Failed: ${(err as Error).message}`);
     } finally {

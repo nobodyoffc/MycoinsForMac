@@ -5,6 +5,7 @@ import {CoinsIcon, SwapIcon, SettingsIcon} from '../components/TabIcons';
 import {FloatingAvatar} from '../components/FloatingAvatar';
 import {ApiPaymentHandler} from '../components/ApiPaymentHandler';
 import {BackupReminder} from '../components/BackupReminder';
+import {SwapTracker} from '../components/SwapTracker';
 import {APP_VERSION_LABEL} from '../utils/version';
 
 // /keys is reached from the FID badge rather than the sidebar, so it keeps the
@@ -66,6 +67,7 @@ export function MainShell() {
         <FloatingAvatar />
         <ApiPaymentHandler />
         <BackupReminder />
+        <SwapTracker />
         {showBack && (
           <button
             className="back-fab"

@@ -2,7 +2,46 @@ import {useCallback, useEffect, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 import {getFCHLegacyApi} from '../api/api-registry';
 import {Avatar} from '../components/Avatar';
-import {formatAddress} from '../utils/format';
+import {formatAddress, formatCoinBalance} from '../utils/format';
+import {useAccountStore} from '../store/account-store';
+import {isOpen, swapStatus, useSwapStore} from '../store/swap-store';
+import {SwapStatusBadge} from '../components/SwapStatusBadge';
+
+const RECENT_DONE_LIMIT = 5;
+
+function MySwaps() {
+  const navigate = useNavigate();
+  const activeKeyId = useAccountStore(s => s.activeKeyId);
+  const orders = useSwapStore(s => s.orders);
+  const mine = orders.filter(o => o.keyId === activeKeyId);
+  const open = mine.filter(isOpen);
+  const done = mine.filter(o => !isOpen(o)).slice(0, RECENT_DONE_LIMIT);
+  if (open.length === 0 && done.length === 0) return null;
+
+  return (
+    <div style={{marginBottom: 'var(--space-lg)'}}>
+      <div className="section-title" style={{marginTop: 0}}>
+        My Swaps{open.length > 0 ? ` · ${open.length} in progress` : ''}
+      </div>
+      {[...open, ...done].map(o => (
+        <div
+          key={o.id}
+          className="swap-order-row"
+          onClick={() => navigate(`/swaps/orders/${o.id}`)}>
+          <div>
+            <div style={{fontWeight: 600}}>
+              {formatCoinBalance(o.sendAmountRaw, o.sendCoin)} {o.sendCoin} →{' '}
+              {formatCoinBalance(o.payoutRaw ?? o.expectedRaw, o.receiveCoin)}{' '}
+              {o.receiveCoin}
+            </div>
+            <div className="tx-time">{new Date(o.createdAt).toLocaleString()}</div>
+          </div>
+          <SwapStatusBadge status={swapStatus(o)} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 interface SwapParams {
   goods: string;
@@ -112,6 +151,8 @@ export function SwapListScreen() {
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
+
+      <MySwaps />
 
       {loading && services.length === 0 ? (
         <div className="empty-state">Loading swap services…</div>
