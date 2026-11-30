@@ -249,7 +249,15 @@ a:hover {
   height: 100vh;
   width: 100vw;
   background: var(--color-background);
-  -webkit-app-region: drag;
+  position: relative;
+}
+
+.auth-titlebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--titlebar-height);
 }
 
 .auth-card {

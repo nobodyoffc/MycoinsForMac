@@ -42,7 +42,7 @@ export function MainShell() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="sidebar-top" />
+        <div className="sidebar-top" data-tauri-drag-region />
         <nav className="sidebar-nav">
           {NAV_ITEMS.map(item => (
             <NavLink
@@ -59,7 +59,7 @@ export function MainShell() {
         <div className="sidebar-bottom">MyCoins {APP_VERSION_LABEL}</div>
       </aside>
       <main className="main-content">
-        <div className="main-titlebar" />
+        <div className="main-titlebar" data-tauri-drag-region />
         <div className="main-scroll">
           <Outlet />
         </div>
