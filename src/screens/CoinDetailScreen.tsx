@@ -19,6 +19,11 @@ export function CoinDetailScreen() {
   const fetchTransactions = useWalletStore(s => s.fetchTransactions);
   const getDisplayBalanceText = useWalletStore(s => s.getDisplayBalanceText);
   const getMergedTransactions = useWalletStore(s => s.getMergedTransactions);
+  // getMergedTransactions reads store state via get(), so selecting only the
+  // function never re-renders this screen. Subscribe to the inputs it reads
+  // so the list updates when fetched history or pending txs arrive.
+  useWalletStore(s => s.transactions);
+  useWalletStore(s => s.pendingTxs);
 
   useEffect(() => {
     if (coin) fetchTransactions(coin);

@@ -35,6 +35,11 @@ export function TxDetailScreen() {
   const {coin: coinParam, txid} = useParams();
   const coin = parseCoin(coinParam);
   const getMergedTransactions = useWalletStore(s => s.getMergedTransactions);
+  // getMergedTransactions reads store state via get(), so selecting only the
+  // function never re-renders this screen. Subscribe to the inputs it reads
+  // so the list updates when fetched history or pending txs arrive.
+  useWalletStore(s => s.transactions);
+  useWalletStore(s => s.pendingTxs);
   const [copied, setCopied] = useState(false);
 
   if (!coin || !txid) {
