@@ -2,15 +2,17 @@ import {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useAccountStore} from '../store/account-store';
 import {ScanField} from '../components/ScanField';
+import {MnemonicImportPanel} from '../components/MnemonicImportPanel';
 import {useT, type TFunc} from '../i18n';
 
-type ImportMode = 'random' | 'hex' | 'wif' | 'secret' | 'pubkey' | 'cipher';
+type ImportMode = 'random' | 'hex' | 'wif' | 'secret' | 'mnemonic' | 'pubkey' | 'cipher';
 
 const MODES: {key: ImportMode; labelKey: string; descKey: string}[] = [
   {key: 'random', labelKey: 'addKey.modeRandomLabel', descKey: 'addKey.modeRandomDesc'},
   {key: 'hex', labelKey: 'addKey.modeHexLabel', descKey: 'addKey.modeHexDesc'},
   {key: 'wif', labelKey: 'addKey.modeWifLabel', descKey: 'addKey.modeWifDesc'},
   {key: 'secret', labelKey: 'addKey.modeSecretLabel', descKey: 'addKey.modeSecretDesc'},
+  {key: 'mnemonic', labelKey: 'addKey.modeMnemonicLabel', descKey: 'addKey.modeMnemonicDesc'},
   {key: 'pubkey', labelKey: 'addKey.modePubkeyLabel', descKey: 'addKey.modePubkeyDesc'},
   {key: 'cipher', labelKey: 'addKey.modeCipherLabel', descKey: 'addKey.modeCipherDesc'},
 ];
@@ -57,6 +59,7 @@ export function AddKeyScreen() {
   const importKeyFromSecret = useAccountStore(s => s.importKeyFromSecret);
   const importPublicKey = useAccountStore(s => s.importPublicKey);
   const importKeyCipher = useAccountStore(s => s.importKeyCipher);
+  const importPrivateKeys = useAccountStore(s => s.importPrivateKeys);
 
   const [mode, setMode] = useState<ImportMode>('random');
   const [inputValue, setInputValue] = useState('');
@@ -106,7 +109,16 @@ export function AddKeyScreen() {
 
   const activeMode = MODES.find(m => m.key === mode);
   const isSecret = mode === 'secret';
-  const needsInput = mode !== 'random';
+  const needsInput = mode !== 'random' && mode !== 'mnemonic';
+
+  const handleMnemonicImport = async (privKeys: Uint8Array[]) => {
+    const {added, skipped} = await importPrivateKeys(privKeys);
+    if (added.length === 0) {
+      throw new Error(t('addKey.mnemonicAllHere'));
+    }
+    window.alert(t('addKey.mnemonicDone', {added: added.length, skipped}));
+    navigate('/keys');
+  };
 
   return (
     <div>
@@ -191,17 +203,21 @@ export function AddKeyScreen() {
         </div>
       )}
 
-      <button
-        className="btn"
-        style={{width: '100%', padding: '10px 16px'}}
-        onClick={handleAdd}
-        disabled={loading}>
-        {loading
-          ? t('addKey.working')
-          : mode === 'random'
-          ? t('addKey.generateKey')
-          : t('addKey.importKey')}
-      </button>
+      {mode === 'mnemonic' ? (
+        <MnemonicImportPanel onImport={handleMnemonicImport} />
+      ) : (
+        <button
+          className="btn"
+          style={{width: '100%', padding: '10px 16px'}}
+          onClick={handleAdd}
+          disabled={loading}>
+          {loading
+            ? t('addKey.working')
+            : mode === 'random'
+            ? t('addKey.generateKey')
+            : t('addKey.importKey')}
+        </button>
+      )}
     </div>
   );
 }
