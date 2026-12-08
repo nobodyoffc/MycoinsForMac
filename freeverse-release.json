@@ -1,0 +1,14 @@
+{
+  "github": "nobodyoffc/MycoinsForMac",
+  "codes": [
+    { "name": "MycoinsForMac", "path": ".", "langs": ["TypeScript", "Rust"],
+      "desc": "MyCoins for macOS: a multi-coin wallet for FCH, BTC, BCH, DOGE, ETH and ERC-20 tokens.",
+      "protocols": ["FAPI0"] }
+  ],
+  "apps": [
+    { "stdName": "MycoinsForMac", "asset": "MyCoins_*_universal.dmg", "local": "src-tauri/target/universal-apple-darwin/release/bundle/dmg/{name}", "os": "macos", "types": ["wallet"],
+      "localNames": { "en": "MyCoins for macOS" },
+      "desc": "MyCoins for macOS: a multi-coin wallet for FCH, BTC, BCH, DOGE, ETH and ERC-20 tokens.",
+      "codes": ["MycoinsForMac"], "protocols": ["FAPI0"] }
+  ]
+}
