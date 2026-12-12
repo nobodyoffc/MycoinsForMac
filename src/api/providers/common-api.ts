@@ -18,7 +18,7 @@ import {
   decryptAsyTwoWay,
   EncryptedEnvelope,
 } from '../../crypto/ecdh-encryption';
-import {hexToBytes, utf8ToBytes, bytesToHex} from '../../crypto/encoding';
+import {hexToBytes, utf8ToBytes, bytesToHex, bytesToUtf8} from '../../crypto/encoding';
 import {fetchWithTimeout} from '../http';
 
 export interface FCHServiceInfo {
@@ -107,7 +107,7 @@ export class CommonAPI implements CoinAPI {
       const respEnvelope: EncryptedEnvelope = JSON.parse(respText);
       if (respEnvelope.type === 'AsyTwoWay' && respEnvelope.cipher) {
         const decryptedBytes = decryptAsyTwoWay(respEnvelope, this.clientPrivateKey);
-        const decryptedStr = String.fromCharCode(...decryptedBytes);
+        const decryptedStr = bytesToUtf8(decryptedBytes);
         console.log(`[CommonAPI] Decrypted: ${decryptedStr.substring(0, 200)}`);
         respData = JSON.parse(decryptedStr);
       } else {

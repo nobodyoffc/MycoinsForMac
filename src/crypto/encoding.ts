@@ -25,6 +25,52 @@ export function utf8ToBytes(str: string): Uint8Array {
   return new TextEncoder().encode(str);
 }
 
+/**
+ * Decode UTF-8 bytes to a string. Safe for large inputs: never spreads the
+ * bytes as call arguments (which overflows the stack past ~100 KB), and
+ * falls back to a pure-JS decoder where TextDecoder isn't available.
+ */
+export function bytesToUtf8(bytes: Uint8Array): string {
+  if (typeof TextDecoder !== 'undefined') {
+    return new TextDecoder().decode(bytes);
+  }
+  const CHUNK = 8192;
+  const parts: string[] = [];
+  let units: number[] = [];
+  const flush = () => {
+    parts.push(String.fromCharCode.apply(null, units));
+    units = [];
+  };
+  for (let i = 0; i < bytes.length; ) {
+    const b = bytes[i++];
+    let cp: number;
+    if (b < 0x80) {
+      cp = b;
+    } else if (b >= 0xc0 && b < 0xe0) {
+      cp = ((b & 0x1f) << 6) | (bytes[i++] & 0x3f);
+    } else if (b >= 0xe0 && b < 0xf0) {
+      cp = ((b & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+    } else if (b >= 0xf0) {
+      cp =
+        ((b & 0x07) << 18) |
+        ((bytes[i++] & 0x3f) << 12) |
+        ((bytes[i++] & 0x3f) << 6) |
+        (bytes[i++] & 0x3f);
+    } else {
+      cp = 0xfffd; // stray continuation byte
+    }
+    if (cp > 0xffff) {
+      cp -= 0x10000;
+      units.push(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+    } else {
+      units.push(cp);
+    }
+    if (units.length >= CHUNK) flush();
+  }
+  flush();
+  return parts.join('');
+}
+
 // --- Base58Check ---
 
 export function toBase58Check(hash: Uint8Array, version: number): string {

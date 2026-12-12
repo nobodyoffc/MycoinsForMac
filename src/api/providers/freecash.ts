@@ -7,7 +7,7 @@ import {
   RequestBody,
   EncryptedEnvelope,
 } from '../../crypto/ecdh-encryption';
-import {hexToBytes, utf8ToBytes} from '../../crypto/encoding';
+import {hexToBytes, utf8ToBytes, bytesToUtf8} from '../../crypto/encoding';
 import {fetchWithTimeout} from '../http';
 
 export class FreecashAPI implements CoinAPI {
@@ -44,7 +44,7 @@ export class FreecashAPI implements CoinAPI {
   private decryptResponse(respJson: any): any {
     if (respJson.type === 'AsyTwoWay' && respJson.cipher) {
       const decryptedBytes = decryptAsyTwoWay(respJson, this.clientPrivateKey!);
-      return JSON.parse(String.fromCharCode(...decryptedBytes));
+      return JSON.parse(bytesToUtf8(decryptedBytes));
     }
     return respJson;
   }
