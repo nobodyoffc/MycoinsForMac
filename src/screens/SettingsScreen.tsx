@@ -13,6 +13,7 @@ import {EthereumAPI} from '../api/providers/ethereum';
 import {setProvider, reinitializeFchProviders} from '../api/api-registry';
 import {APP_VERSION_LABEL} from '../utils/version';
 import {useT, useI18nStore, LangSetting} from '../i18n';
+import {openUrl} from '@tauri-apps/plugin-opener';
 
 const LANGUAGE_OPTIONS: {value: LangSetting; labelKey: string}[] = [
   {value: 'system', labelKey: 'settings.langSystem'},
@@ -26,7 +27,6 @@ interface Preset {
   url: string;
   provider: 'blockcypher' | 'blockchair' | 'ethereum' | 'fch';
   showApiKey: boolean;
-  apiKeyLabelKey?: string;
   default?: boolean;
 }
 
@@ -93,12 +93,20 @@ const API_GROUPS: ApiGroup[] = [
     color: coinColor(CoinType.ETH),
     descKey: 'settings.descEth',
     presets: [
-      {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan', default: true},
-      {key: 'ankr', label: 'Ankr', url: 'https://rpc.ankr.com/eth', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan'},
-      {key: 'custom', label: 'Custom URL…', url: '', provider: 'ethereum', showApiKey: true, apiKeyLabelKey: 'settings.apiKeyEtherscan'},
+      // RPC node: balances, nonce, gas and broadcast. It can't list past
+      // transactions — history always comes from Etherscan (see below).
+      // Ankr was dropped: its public endpoint now requires a key in the URL
+      // (use Custom URL with https://rpc.ankr.com/eth/<key> instead).
+      {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: false, default: true},
+      {key: 'custom', label: 'Custom URL…', url: '', provider: 'ethereum', showApiKey: false},
     ],
   },
 ];
+
+// Transaction history for the ETH group (ETH, USDT, USDC). Its API key is
+// stored as the ETH endpoint's apiKey.
+const ETHERSCAN_URL = 'https://api.etherscan.io/v2/api';
+const ETHERSCAN_KEY_PAGE = 'https://etherscan.io/myapikey';
 
 function getDefaultPresetKey(group: ApiGroup): string {
   return group.presets.find(p => p.default)?.key || group.presets[0].key;
@@ -140,7 +148,11 @@ export function SettingsScreen() {
       const firstCoin = group.coins[0];
       const endpoint = apiEndpoints[firstCoin];
       const savedPreset = apiProviderTypes[group.key];
-      const presetKey = savedPreset || getDefaultPresetKey(group);
+      // A preset saved by an older version may no longer exist (e.g. Ankr).
+      const presetKey =
+        savedPreset && group.presets.some(p => p.key === savedPreset)
+          ? savedPreset
+          : getDefaultPresetKey(group);
       const preset = group.presets.find(p => p.key === presetKey);
       initialPresets[group.key] = presetKey;
       initial[group.key] = {
@@ -386,7 +398,7 @@ export function SettingsScreen() {
             {activePreset?.showApiKey && (
               <>
                 <label className="field-label">
-                  {t(activePreset.apiKeyLabelKey || 'settings.apiKeyOptional')}
+                  {t('settings.apiKeyOptional')}
                 </label>
                 <input
                   className="mono"
@@ -399,6 +411,35 @@ export function SettingsScreen() {
                   autoCorrect="off"
                 />
               </>
+            )}
+
+            {group.key === 'eth' && (
+              <div className="api-subsection">
+                <div className="api-subsection-title">{t('settings.etherscanTitle')}</div>
+                <div className="preset-url">{ETHERSCAN_URL}</div>
+                <label className="field-label">{t('settings.etherscanKey')}</label>
+                <input
+                  className="mono"
+                  type="text"
+                  value={state.apiKey}
+                  onChange={e => updateGroup(group.key, 'apiKey', e.target.value)}
+                  placeholder={t('settings.etherscanPlaceholder')}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                />
+                <div className="api-card-desc">
+                  {t('settings.etherscanHint')}{' '}
+                  <a
+                    href={ETHERSCAN_KEY_PAGE}
+                    onClick={e => {
+                      e.preventDefault();
+                      void openUrl(ETHERSCAN_KEY_PAGE);
+                    }}>
+                    etherscan.io/myapikey
+                  </a>
+                </div>
+              </div>
             )}
 
             <button
