@@ -180,9 +180,9 @@ export class FreecashAPI implements CoinAPI {
         from: '',
         to: address,
         amount: String(tx.value || 0),
-        fee: '0',
+        fee: String(tx.fee || 0),
         timestamp: tx.time || 0,
-        confirmations: 0,
+        confirmations: tx.confirmations || 0,
         direction: (tx.direction === 'in' ? 'in' : 'out') as 'in' | 'out',
       }));
     } catch {

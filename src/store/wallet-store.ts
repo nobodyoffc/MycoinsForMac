@@ -298,6 +298,10 @@ export const useWalletStore = create<WalletState>((set, get) => ({
         direction: 'out' as const,
       }));
 
-    return [...pendingAsTxs, ...confirmed];
+    // Newest first. Providers don't all return time order (FCH's server groups
+    // cashes by cd), and a tx with no time yet (0) is unconfirmed, so it goes on top.
+    const sortKey = (t: Transaction) => t.timestamp || Number.MAX_SAFE_INTEGER;
+    const sorted = [...confirmed].sort((a, b) => sortKey(b) - sortKey(a));
+    return [...pendingAsTxs, ...sorted];
   },
 }));
