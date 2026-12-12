@@ -9,6 +9,7 @@ import {useAccountStore} from '../store/account-store';
 import {TxInput} from '../coins/utxo-common';
 import {COINS} from '../coins/registry';
 import {CoinType} from '../coins/types';
+import {UTXO} from '../coins/types';
 import {useT} from '../i18n';
 
 export function ApiPaymentHandler() {
@@ -18,19 +19,44 @@ export function ApiPaymentHandler() {
   const keys = useAccountStore(s => s.keys);
   const activeKeyId = useAccountStore(s => s.activeKeyId);
 
+  // Cashes for the top-up. The server's 1004 reply carries none, so fetch them
+  // through the free cashValid endpoint, which works even when credit is
+  // exhausted; the server picks enough to cover minPayment.
+  const [fetchedUtxos, setFetchedUtxos] = useState<UTXO[] | null>(null);
+
   useEffect(() => {
     setOnApiBalanceOut(ev => setEvent(ev));
     return () => setOnApiBalanceOut(null);
   }, []);
 
+  const activeKey = keys.find(k => k.id === activeKeyId);
+  const activeFid = activeKey?.id;
+
+  useEffect(() => {
+    setFetchedUtxos(null);
+    if (!event || (event.utxos && event.utxos.length > 0) || !activeFid) return;
+    let cancelled = false;
+    getFCHCommonApi()
+      .fetchValidCashesFree(activeFid, event.minPayment)
+      .then(list => {
+        if (!cancelled) setFetchedUtxos(list);
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedUtxos([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [event, activeFid]);
+
   if (!event) return null;
 
-  const activeKey = keys.find(k => k.id === activeKeyId);
-  const hasUtxos = !!event.utxos && event.utxos.length > 0;
+  const utxos = event.utxos && event.utxos.length > 0 ? event.utxos : fetchedUtxos;
+  const hasUtxos = !!utxos && utxos.length > 0;
   const canAutoPay = hasUtxos && !!activeKey?.privateKey;
 
   const handleAutoPay = async () => {
-    if (!activeKey?.privateKey || !event.utxos) return;
+    if (!activeKey?.privateKey || !utxos) return;
     setLoading(true);
     try {
       const config = COINS[CoinType.FCH];
@@ -40,7 +66,7 @@ export function ApiPaymentHandler() {
       fracPart = fracPart.padEnd(config.decimals, '0').slice(0, config.decimals);
       const amountSats = parseInt(intPart + fracPart, 10);
 
-      const txInputs: TxInput[] = event.utxos.map(u => ({
+      const txInputs: TxInput[] = utxos.map(u => ({
         txid: u.txid,
         vout: u.vout,
         value: u.value,
