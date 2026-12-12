@@ -33,11 +33,16 @@ export class BlockchairAPI implements CoinAPI {
     return this.config.baseUrl.replace(/\/$/, '');
   }
 
+  /** Full URL for a path, with the user's API key (`?key=`) if one is set. */
+  private url(path: string): string {
+    const url = `${this.baseUrl}/${this.chain}${path}`;
+    const key = this.config.apiKey?.trim();
+    if (!key) return url;
+    return url + (url.includes('?') ? '&' : '?') + `key=${encodeURIComponent(key)}`;
+  }
+
   private async fetchJson(path: string): Promise<any> {
-    let url = `${this.baseUrl}/${this.chain}${path}`;
-    if (this.config.apiKey) {
-      url += (url.includes('?') ? '&' : '?') + `key=${this.config.apiKey}`;
-    }
+    const url = this.url(path);
     const resp = await fetchWithTimeout(url, {}, this.config.timeout);
     if (!resp.ok) {
       throw new Error(`Blockchair API error: ${resp.status} ${resp.statusText}`);
@@ -77,7 +82,7 @@ export class BlockchairAPI implements CoinAPI {
 
   async broadcastTransaction(rawHex: string): Promise<string> {
     const resp = await fetchWithTimeout(
-      `${this.baseUrl}/${this.chain}/push/transaction`,
+      this.url('/push/transaction'),
       {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
