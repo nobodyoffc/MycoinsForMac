@@ -1,3 +1,12 @@
+/** Thrown by fetchWithTimeout when the server doesn't answer in time. */
+export class RequestTimeoutError extends Error {
+  constructor(public readonly timeoutMs: number, url: string) {
+    // Only scheme, host and path: the query string can hold an API key.
+    super(`Request timed out after ${timeoutMs}ms: ${url.split('?')[0]}`);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
 /**
  * fetch() with a hard timeout.
  *
@@ -17,7 +26,7 @@ export async function fetchWithTimeout(
     return await fetch(url, {...options, signal: controller.signal});
   } catch (err: any) {
     if (err?.name === 'AbortError') {
-      throw new Error(`Request timed out after ${timeoutMs}ms: ${url}`);
+      throw new RequestTimeoutError(timeoutMs, url);
     }
     throw err;
   } finally {

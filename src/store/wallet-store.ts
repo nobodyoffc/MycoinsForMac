@@ -2,6 +2,8 @@ import {create} from 'zustand';
 import {CoinType, Transaction} from '../coins/types';
 import {fetchAllBalances, getProvider} from '../api/api-registry';
 import {formatCoinBalance} from '../utils/format';
+import {RequestTimeoutError} from '../api/http';
+import {getT} from '../i18n';
 
 // 'unfetched' = no fetch has returned yet this session (show '-')
 // 'ok'        = last fetch succeeded (show the number, even if it's a real 0)
@@ -37,6 +39,8 @@ const PENDING_TX_EXPIRY = 60 * 60 * 1000; // 1 hour
 interface WalletState {
   balances: Record<CoinType, CoinBalance>;
   transactions: Record<CoinType, Transaction[]>;
+  /** Last history-fetch error per coin (e.g. missing Etherscan key). */
+  txErrors: Partial<Record<CoinType, string>>;
   pendingTxs: PendingTx[];
   isLoading: boolean;
   lastRefresh: number | null;
@@ -88,6 +92,7 @@ const initialTransactions: Record<CoinType, Transaction[]> = {
 export const useWalletStore = create<WalletState>((set, get) => ({
   balances: {...initialBalances},
   transactions: {...initialTransactions},
+  txErrors: {},
   pendingTxs: [],
   isLoading: false,
   lastRefresh: null,
@@ -122,6 +127,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     set({
       balances: {...initialBalances},
       transactions: {...initialTransactions},
+      txErrors: {},
       pendingTxs: [],
       isLoading: false,
       lastRefresh: null,
@@ -136,6 +142,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     set({
       balances,
       transactions: {...initialTransactions},
+      txErrors: {},
       pendingTxs: [],
       lastRefresh: null,
     });
@@ -216,6 +223,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       const txs = await provider.getTransactionHistory(address);
       set(state => ({
         transactions: {...state.transactions, [coin]: txs},
+        txErrors: {...state.txErrors, [coin]: undefined},
       }));
 
       // Clean up pending TXs that are now confirmed
@@ -227,8 +235,15 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       if (remaining.length !== pendingTxs.length) {
         set({pendingTxs: remaining});
       }
-    } catch {
-      // Keep existing txs
+    } catch (e: any) {
+      // Keep existing txs; remember why, so the screen can say so.
+      const msg =
+        e instanceof RequestTimeoutError
+          ? getT()('coinDetail.historyTimeout', {seconds: Math.round(e.timeoutMs / 1000)})
+          : e?.message || String(e);
+      set(state => ({
+        txErrors: {...state.txErrors, [coin]: msg},
+      }));
     }
   },
 

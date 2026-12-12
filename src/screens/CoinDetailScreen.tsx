@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 import {useNavigate, useParams, Navigate} from 'react-router-dom';
 import {useAccountStore} from '../store/account-store';
 import {useWalletStore} from '../store/wallet-store';
@@ -17,6 +17,10 @@ export function CoinDetailScreen() {
   const activeKey = useAccountStore(s => s.keys.find(k => k.id === s.activeKeyId));
   const balance = useWalletStore(s => (coin ? s.balances[coin] : null));
   const fetchTransactions = useWalletStore(s => s.fetchTransactions);
+  const refreshBalances = useWalletStore(s => s.refreshBalances);
+  const txError = useWalletStore(s => (coin ? s.txErrors[coin] : undefined));
+  const [refreshing, setRefreshing] = useState(false);
+  const [copied, setCopied] = useState(false);
   const getDisplayBalanceText = useWalletStore(s => s.getDisplayBalanceText);
   const getMergedTransactions = useWalletStore(s => s.getMergedTransactions);
   // getMergedTransactions reads store state via get(), so selecting only the
@@ -32,6 +36,23 @@ export function CoinDetailScreen() {
   if (!coin || !balance) {
     return <Navigate to="/dashboard" replace />;
   }
+
+  // Reload this coin's history and the balances.
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([fetchTransactions(coin), refreshBalances()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const copyError = async () => {
+    if (!txError) return;
+    await navigator.clipboard.writeText(txError);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
 
   const config = COINS[coin];
   const color = coinColor(coin);
@@ -75,10 +96,30 @@ export function CoinDetailScreen() {
         </button>
       </div>
 
-      <div className="section-title">{t('coinDetail.transactions')}</div>
+      <div className="tx-section-header">
+        <div className="section-title">{t('coinDetail.transactions')}</div>
+        <button
+          className="btn-secondary"
+          style={{borderRadius: 6, padding: '6px 12px'}}
+          onClick={handleRefresh}
+          disabled={refreshing}>
+          {refreshing ? t('dashboard.refreshing') : t('dashboard.refresh')}
+        </button>
+      </div>
+
+      {txError && (
+        <button type="button" className="tx-error-banner" onClick={copyError}>
+          <span className="tx-error-text">{txError}</span>
+          <span className="tx-error-hint">
+            {copied ? t('common.copied') : t('coinDetail.tapToCopy')}
+          </span>
+        </button>
+      )}
 
       {txs.length === 0 ? (
-        <div className="empty-state">{t('coinDetail.noTransactions')}</div>
+        txError ? null : (
+          <div className="empty-state">{t('coinDetail.noTransactions')}</div>
+        )
       ) : (
         <div className="tx-list">
           {txs.map(tx => {

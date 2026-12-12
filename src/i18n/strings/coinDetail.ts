@@ -8,6 +8,9 @@ export default {
     swap: 'Swap',
     send: 'Send',
     receive: 'Receive',
+    tapToCopy: 'Tap to copy',
+    historyTimeout: 'Loading transaction history timed out: the server didn\'t respond within {seconds} seconds. Pull down to try again.',
+    errorCopied: 'Message copied to clipboard',
   },
   zh: {
     transactions: '交易记录',
@@ -18,5 +21,8 @@ export default {
     swap: '兑换',
     send: '发送',
     receive: '接收',
+    tapToCopy: '点击复制',
+    historyTimeout: '加载交易记录超时：服务器在 {seconds} 秒内没有响应。下拉可重试。',
+    errorCopied: '信息已复制到剪贴板',
   },
 };
