@@ -11,6 +11,7 @@ import {KdfParams, KeyEntry, KeystoreManager} from '../account/keystore';
 import {KeyManager} from '../account/key-manager';
 import {CoinType} from '../coins/types';
 import {bytesToHex, hexToBytes} from '../crypto/encoding';
+import {SecretKdf} from '../crypto/kdf';
 import {getFCHCommonApi, getFCHLegacyApi} from '../api/api-registry';
 
 function freshArgon2idParams(): KdfParams {
@@ -68,7 +69,11 @@ interface AccountState {
   addRandomKey: () => Promise<KeyEntry>;
   importKeyHex: (hex: string) => Promise<KeyEntry>;
   importKeyWIF: (wif: string) => Promise<KeyEntry>;
-  importKeyFromSecret: (secret: string) => Promise<KeyEntry>;
+  importKeyFromSecret: (
+    secret: string,
+    kdf?: SecretKdf,
+    onProgress?: (progress: number) => void,
+  ) => Promise<KeyEntry>;
   importPublicKey: (pubKeyHex: string) => Promise<KeyEntry>;
   importKeyCipher: (cipherJson: string, password: string) => Promise<KeyEntry>;
   importPrivateKeys: (privKeys: Uint8Array[]) => Promise<{added: KeyEntry[]; skipped: number}>;
@@ -258,12 +263,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     return entry;
   },
 
-  importKeyFromSecret: async (secret: string) => {
+  importKeyFromSecret: async (secret, kdf, onProgress) => {
     const {keyManager} = get();
     if (!keyManager) {
       throw new Error('Not logged in');
     }
-    const entry = await keyManager.importKeyFromSecret(secret);
+    const entry = await keyManager.importKeyFromSecret(secret, kdf, onProgress);
     set({keys: keyManager.listKeys()});
     return entry;
   },

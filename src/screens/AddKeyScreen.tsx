@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {SecretKdf, DEFAULT_SECRET_KDF} from '../crypto/kdf';
 import {useNavigate} from 'react-router-dom';
 import {useAccountStore} from '../store/account-store';
 import {ScanField} from '../components/ScanField';
@@ -66,9 +67,20 @@ export function AddKeyScreen() {
   const [cipherPassword, setCipherPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Secret mode: Argon2id (default) or SHA256, matching Freer and Safe.
+  const [secretKdf, setSecretKdf] = useState<SecretKdf>(DEFAULT_SECRET_KDF);
+  const [kdfProgress, setKdfProgress] = useState<number | null>(null);
 
   const handleAdd = async () => {
     setError('');
+    // SHA256 makes a weak phrase easy to brute-force; confirm first, as Freer does.
+    if (
+      mode === 'secret' &&
+      secretKdf === 'sha256' &&
+      !window.confirm(`${t('addKey.kdfSha256WarnTitle')}\n\n${t('addKey.kdfSha256WarnMsg')}`)
+    ) {
+      return;
+    }
     setLoading(true);
     try {
       let entry;
@@ -86,7 +98,11 @@ export function AddKeyScreen() {
           break;
         case 'secret':
           if (!inputValue.trim()) throw new Error(t('addKey.errorEnterSecret'));
-          entry = await importKeyFromSecret(inputValue.trim());
+          entry = await importKeyFromSecret(
+            inputValue.trim(),
+            secretKdf,
+            secretKdf === 'argon2id' ? setKdfProgress : undefined,
+          );
           break;
         case 'pubkey':
           if (!inputValue.trim()) throw new Error(t('addKey.errorEnterPubkey'));
@@ -104,6 +120,7 @@ export function AddKeyScreen() {
       setError((err as Error).message);
     } finally {
       setLoading(false);
+      setKdfProgress(null);
     }
   };
 
@@ -134,6 +151,7 @@ export function AddKeyScreen() {
               setMode(m.key);
               setInputValue('');
               setCipherPassword('');
+              setSecretKdf(DEFAULT_SECRET_KDF);
               setError('');
             }}>
             {t(m.labelKey)}
@@ -183,6 +201,33 @@ export function AddKeyScreen() {
             )}
           </div>
 
+          {isSecret && (
+            <div className="form-group">
+              <label>{t('addKey.kdfLabel')}</label>
+              <div className="lang-toggle">
+                {(['argon2id', 'sha256'] as SecretKdf[]).map(k => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`lang-btn${secretKdf === k ? ' active' : ''}`}
+                    onClick={() => setSecretKdf(k)}>
+                    {k === 'argon2id' ? t('addKey.kdfArgon2id') : t('addKey.kdfSha256')}
+                  </button>
+                ))}
+              </div>
+              <p
+                style={{
+                  color: 'var(--color-text-secondary)',
+                  fontSize: 'var(--font-sm)',
+                  marginTop: 'var(--space-sm)',
+                }}>
+                {secretKdf === 'argon2id'
+                  ? t('addKey.kdfArgon2idDesc')
+                  : t('addKey.kdfSha256Desc')}
+              </p>
+            </div>
+          )}
+
           {mode === 'cipher' && (
             <div className="form-group">
               <label>{t('addKey.labelPassword')}</label>
@@ -211,7 +256,9 @@ export function AddKeyScreen() {
           style={{width: '100%', padding: '10px 16px'}}
           onClick={handleAdd}
           disabled={loading}>
-          {loading
+          {kdfProgress !== null
+            ? t('addKey.kdfDeriving', {percent: Math.round(kdfProgress * 100)})
+            : loading
             ? t('addKey.working')
             : mode === 'random'
             ? t('addKey.generateKey')
