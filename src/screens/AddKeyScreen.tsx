@@ -5,26 +5,25 @@ import {useAccountStore} from '../store/account-store';
 import {ScanField} from '../components/ScanField';
 import {MnemonicImportPanel} from '../components/MnemonicImportPanel';
 import {useT, type TFunc} from '../i18n';
+import {detectPrikeyFormat, type PrikeyFormat} from '../utils/prikey-format';
 import {appAlert, appConfirm} from '../components/AppDialog';
 
-type ImportMode = 'random' | 'hex' | 'wif' | 'secret' | 'mnemonic' | 'pubkey' | 'cipher';
+// 'prikey' takes a hex prikey, a WIF prikey or a key cipher JSON; which one is
+// recognized from the text itself.
+type ImportMode = 'random' | 'prikey' | 'secret' | 'mnemonic' | 'pubkey';
 
 const MODES: {key: ImportMode; labelKey: string; descKey: string}[] = [
   {key: 'random', labelKey: 'addKey.modeRandomLabel', descKey: 'addKey.modeRandomDesc'},
-  {key: 'hex', labelKey: 'addKey.modeHexLabel', descKey: 'addKey.modeHexDesc'},
-  {key: 'wif', labelKey: 'addKey.modeWifLabel', descKey: 'addKey.modeWifDesc'},
+  {key: 'prikey', labelKey: 'addKey.modeImportLabel', descKey: 'addKey.modeImportDesc'},
   {key: 'secret', labelKey: 'addKey.modeSecretLabel', descKey: 'addKey.modeSecretDesc'},
   {key: 'mnemonic', labelKey: 'addKey.modeMnemonicLabel', descKey: 'addKey.modeMnemonicDesc'},
   {key: 'pubkey', labelKey: 'addKey.modePubkeyLabel', descKey: 'addKey.modePubkeyDesc'},
-  {key: 'cipher', labelKey: 'addKey.modeCipherLabel', descKey: 'addKey.modeCipherDesc'},
 ];
 
 function inputLabel(t: TFunc, mode: ImportMode): string {
   switch (mode) {
-    case 'hex': return t('addKey.labelPrikeyHex');
-    case 'wif': return t('addKey.labelPrikeyWif');
+    case 'prikey': return t('addKey.labelPrikey');
     case 'secret': return t('addKey.labelSecretString');
-    case 'cipher': return t('addKey.labelCipherJson');
     case 'pubkey': return t('addKey.labelPublicKeyHex');
     default: return '';
   }
@@ -32,10 +31,8 @@ function inputLabel(t: TFunc, mode: ImportMode): string {
 
 function inputPlaceholder(t: TFunc, mode: ImportMode): string {
   switch (mode) {
-    case 'hex': return t('addKey.placeholderHex');
-    case 'wif': return t('addKey.placeholderWif');
+    case 'prikey': return t('addKey.placeholderPrikey');
     case 'secret': return t('addKey.placeholderSecret');
-    case 'cipher': return t('addKey.placeholderCipher');
     case 'pubkey': return t('addKey.placeholderPubkey');
     default: return '';
   }
@@ -43,14 +40,20 @@ function inputPlaceholder(t: TFunc, mode: ImportMode): string {
 
 function scanHint(t: TFunc, mode: ImportMode): string {
   switch (mode) {
-    case 'cipher':
-      return t('addKey.scanHintCipher');
+    case 'prikey':
+      return t('addKey.scanHintPrikey');
     case 'pubkey':
       return t('addKey.scanHintPubkey');
     default:
       return t('addKey.scanHintDefault');
   }
 }
+
+const FORMAT_KEYS: Record<PrikeyFormat, string> = {
+  hex: 'addKey.formatHex',
+  wif: 'addKey.formatWif',
+  cipher: 'addKey.formatCipher',
+};
 
 export function AddKeyScreen() {
   const t = useT();
@@ -72,6 +75,9 @@ export function AddKeyScreen() {
   const [secretKdf, setSecretKdf] = useState<SecretKdf>(DEFAULT_SECRET_KDF);
   const [kdfProgress, setKdfProgress] = useState<number | null>(null);
 
+  // Only meaningful in 'prikey' mode: what the pasted text looks like.
+  const prikeyFormat = mode === 'prikey' ? detectPrikeyFormat(inputValue) : null;
+
   const handleAdd = async () => {
     setError('');
     // SHA256 makes a weak phrase easy to brute-force; confirm first, as Freer does.
@@ -89,13 +95,18 @@ export function AddKeyScreen() {
         case 'random':
           entry = await addRandomKey();
           break;
-        case 'hex':
-          if (!inputValue.trim()) throw new Error(t('addKey.errorEnterHex'));
-          entry = await importKeyHex(inputValue.trim());
-          break;
-        case 'wif':
-          if (!inputValue.trim()) throw new Error(t('addKey.errorEnterWif'));
-          entry = await importKeyWIF(inputValue.trim());
+        case 'prikey':
+          if (!inputValue.trim()) throw new Error(t('addKey.errorEnterPrikey'));
+          if (prikeyFormat === 'hex') {
+            entry = await importKeyHex(inputValue.trim());
+          } else if (prikeyFormat === 'wif') {
+            entry = await importKeyWIF(inputValue.trim());
+          } else if (prikeyFormat === 'cipher') {
+            if (!cipherPassword) throw new Error(t('addKey.errorEnterCipherPassword'));
+            entry = await importKeyCipher(inputValue.trim(), cipherPassword);
+          } else {
+            throw new Error(t('addKey.errorUnknownPrikey'));
+          }
           break;
         case 'secret':
           if (!inputValue.trim()) throw new Error(t('addKey.errorEnterSecret'));
@@ -108,11 +119,6 @@ export function AddKeyScreen() {
         case 'pubkey':
           if (!inputValue.trim()) throw new Error(t('addKey.errorEnterPubkey'));
           entry = await importPublicKey(inputValue.trim());
-          break;
-        case 'cipher':
-          if (!inputValue.trim()) throw new Error(t('addKey.errorEnterCipher'));
-          if (!cipherPassword) throw new Error(t('addKey.errorEnterCipherPassword'));
-          entry = await importKeyCipher(inputValue.trim(), cipherPassword);
           break;
       }
       void appAlert(t('addKey.keyAdded', {id: entry!.id}));
@@ -200,12 +206,22 @@ export function AddKeyScreen() {
                   value={inputValue}
                   onChange={e => setInputValue(e.target.value)}
                   placeholder={inputPlaceholder(t, mode)}
-                  rows={mode === 'cipher' ? 6 : 3}
+                  rows={mode === 'prikey' ? 4 : 3}
                   spellCheck={false}
                   autoCapitalize="off"
                   autoCorrect="off"
                 />
               </ScanField>
+            )}
+            {prikeyFormat && (
+              <p
+                style={{
+                  color: 'var(--color-primary)',
+                  fontSize: 'var(--font-sm)',
+                  marginTop: 'var(--space-sm)',
+                }}>
+                {t('addKey.detectedFormat', {format: t(FORMAT_KEYS[prikeyFormat])})}
+              </p>
             )}
           </div>
 
@@ -236,7 +252,7 @@ export function AddKeyScreen() {
             </div>
           )}
 
-          {mode === 'cipher' && (
+          {prikeyFormat === 'cipher' && (
             <div className="form-group">
               <label>{t('addKey.labelPassword')}</label>
               <input
