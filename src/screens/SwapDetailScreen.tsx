@@ -11,6 +11,9 @@ import type {SwapService} from './SwapListScreen';
 import {snapshotIncoming, useSwapStore} from '../store/swap-store';
 import {SWAP_ACT_SUFFIX, specialSwapAct} from '../utils/swap-act';
 import {useT} from '../i18n';
+import {btcAddressPair} from '../crypto/address';
+import {BtcAddressSwitch, BtcAddressKind} from '../components/BtcAddressSwitch';
+import {appAlert} from '../components/AppDialog';
 
 const TICKER_MAP: Record<string, CoinType> = {
   btc: CoinType.BTC,
@@ -55,6 +58,7 @@ export function SwapDetailScreen() {
   const addSwapOrder = useSwapStore(s => s.addOrder);
   const getDisplayBalance = useWalletStore(s => s.getDisplayBalance);
   const activeKey = keys.find(k => k.id === activeKeyId);
+  const btcBalance = useWalletStore(s => s.balances[CoinType.BTC]);
 
   const [gPoolRaw, setGPoolRaw] = useState(0);
   const [mPoolRaw, setMPoolRaw] = useState(0);
@@ -62,6 +66,9 @@ export function SwapDetailScreen() {
   const [mDecimals, setMDecimals] = useState(8);
   const [loadingPool, setLoadingPool] = useState(true);
   const [direction, setDirection] = useState<'buyMoney' | 'buyGoods'>('buyMoney');
+  // BTC in a swap uses one of the key's two addresses, classic 1… by default: the
+  // swap pays from it (and only from it) and the payout is watched for on it.
+  const [btcKind, setBtcKind] = useState<BtcAddressKind>('legacy');
   const [inputAmount, setInputAmount] = useState('');
   const [outputAmount, setOutputAmount] = useState('');
   const [password, setPassword] = useState('');
@@ -118,7 +125,14 @@ export function SwapDetailScreen() {
 
   const myGoodsRaw = goodsCoin ? Number(getDisplayBalance(goodsCoin)) : 0;
   const myMoneyRaw = moneyCoin ? Number(getDisplayBalance(moneyCoin)) : 0;
-  const mySendRaw = direction === 'buyMoney' ? myGoodsRaw : myMoneyRaw;
+  const btcPair = activeKey ? btcAddressPair(activeKey.addresses[CoinType.BTC] || '') : null;
+  const swapAddress = (c: CoinType | null | undefined) =>
+    !c || !activeKey ? '' : c === CoinType.BTC && btcPair ? btcPair[btcKind] : activeKey.addresses[c];
+  const btcPartRaw = btcBalance?.parts?.find(x => x.address === swapAddress(CoinType.BTC))?.balanceRaw;
+  const mySendRaw =
+    sendCoin === CoinType.BTC && btcPartRaw !== undefined
+      ? Number(btcPartRaw)
+      : direction === 'buyMoney' ? myGoodsRaw : myMoneyRaw;
 
   const price =
     gPoolRaw > 0 && mPoolRaw > 0
@@ -158,16 +172,16 @@ export function SwapDetailScreen() {
   const handleSwap = () => {
     setModalError('');
     if (!inputAmount || parseFloat(inputAmount) <= 0) {
-      window.alert(t('swapDetail.enterAmount'));
+      void appAlert(t('swapDetail.enterAmount'));
       return;
     }
     if (!sendCoin) {
-      window.alert(t('swapDetail.coinNotSupported', {tick: sendTick}));
+      void appAlert(t('swapDetail.coinNotSupported', {tick: sendTick}));
       return;
     }
     const act = specialSwapAct(inputAmount);
     if (act) {
-      window.alert(
+      void appAlert(
         `${t('swapDetail.specialActTitle')}\n\n${t('swapDetail.specialActMsg', {
           suffix: SWAP_ACT_SUFFIX[act],
           act: t(`swapDetail.specialAct.${act}`),
@@ -176,7 +190,7 @@ export function SwapDetailScreen() {
       return;
     }
     if (activeKey?.isWatchOnly) {
-      window.alert(t('swapDetail.watchOnlyError'));
+      void appAlert(t('swapDetail.watchOnlyError'));
       return;
     }
     setPassword('');
@@ -197,7 +211,8 @@ export function SwapDetailScreen() {
     setShowConfirm(false);
     setSending(true);
     try {
-      const receiveAddress = receiveCoin ? activeKey.addresses[receiveCoin] : '';
+      const receiveAddress = swapAddress(receiveCoin);
+      const fromAddress = swapAddress(sendCoin);
       // Snapshot incoming txs before broadcasting so a later new one can be
       // recognised as the payout.
       const baselineTxids =
@@ -206,17 +221,18 @@ export function SwapDetailScreen() {
           : null;
       const result = await sendTransaction({
         coin: sendCoin,
-        fromAddress: activeKey.addresses[sendCoin],
+        fromAddress,
         toAddress: sendAddr,
         amount: inputAmount,
         privateKey: activeKey.privateKey,
+        spendOnlyFrom: sendCoin === CoinType.BTC,
       });
       const rawAmount = toRaw(inputAmount, sendDecimals);
       const sendBalance = useWalletStore.getState().balances[sendCoin];
       addPendingTx({
         txid: result.txid,
         coin: sendCoin,
-        fromAddress: activeKey.addresses[sendCoin],
+        fromAddress,
         toAddress: sendAddr,
         amount: String(rawAmount),
         fee: '0',
@@ -235,7 +251,7 @@ export function SwapDetailScreen() {
           gTick,
           mTick,
           sendCoin,
-          sendAddress: activeKey.addresses[sendCoin],
+          sendAddress: fromAddress,
           sendAmountRaw: String(rawAmount),
           poolAddress: sendAddr,
           confirmsNeeded:
@@ -249,7 +265,7 @@ export function SwapDetailScreen() {
         });
         navigate(`/swaps/orders/${result.txid}`, {replace: true});
       } else {
-        window.alert(
+        void appAlert(
           `${t('swapDetail.swapSubmitted')}\n\n${t('swapDetail.swapSubmittedMsg', {
             inputAmount,
             sendTick,
@@ -261,7 +277,7 @@ export function SwapDetailScreen() {
         navigate('/swaps');
       }
     } catch (err) {
-      window.alert(`${t('swapDetail.swapFailed')}: ${(err as Error).message}`);
+      void appAlert(`${t('swapDetail.swapFailed')}: ${(err as Error).message}`);
     } finally {
       setSending(false);
       setPassword('');
@@ -322,6 +338,18 @@ export function SwapDetailScreen() {
           {mTick} → {gTick}
         </button>
       </div>
+
+      {(sendCoin === CoinType.BTC || receiveCoin === CoinType.BTC) && btcPair && (
+        <div style={{textAlign: 'center', marginBottom: 'var(--space-md)'}}>
+          <div style={{fontSize: 'var(--font-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-xs)'}}>
+            {t('swapDetail.btcAddress')}
+          </div>
+          <BtcAddressSwitch value={btcKind} onChange={setBtcKind} />
+          <div className="mono" style={{fontSize: 'var(--font-sm)', color: 'var(--color-text-secondary)'}}>
+            {btcPair[btcKind]}
+          </div>
+        </div>
+      )}
 
       <div className="my-bal-row">
         <div className="my-bal-item">

@@ -25,6 +25,11 @@ export class FreecashAPI implements CoinAPI {
     this.clientFid = fid;
   }
 
+  clearClientKey() {
+    this.clientPrivateKey = null;
+    this.clientFid = null;
+  }
+
   private get baseUrl(): string {
     return this.config.baseUrl.replace(/\/$/, '');
   }

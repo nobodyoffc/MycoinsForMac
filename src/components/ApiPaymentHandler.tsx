@@ -11,6 +11,7 @@ import {COINS} from '../coins/registry';
 import {CoinType} from '../coins/types';
 import {UTXO} from '../coins/types';
 import {useT} from '../i18n';
+import {appAlert} from './AppDialog';
 
 export function ApiPaymentHandler() {
   const t = useT();
@@ -88,7 +89,7 @@ export function ApiPaymentHandler() {
       const json = await resp.json();
 
       if (json.code === 0) {
-        window.alert(
+        void appAlert(
           `${t('components.apiPayment.paymentSentTitle')}\n\n${t('components.apiPayment.paymentSentMessage', {
             amount: event.minPayment,
             dealer: event.dealer,
@@ -96,10 +97,10 @@ export function ApiPaymentHandler() {
           })}`,
         );
       } else {
-        window.alert(`${t('components.apiPayment.paymentFailedTitle')}: ${json.message || t('components.apiPayment.unknownError')}`);
+        void appAlert(`${t('components.apiPayment.paymentFailedTitle')}: ${json.message || t('components.apiPayment.unknownError')}`);
       }
     } catch (err) {
-      window.alert(`${t('components.apiPayment.paymentFailedTitle')}: ${(err as Error).message}`);
+      void appAlert(`${t('components.apiPayment.paymentFailedTitle')}: ${(err as Error).message}`);
     } finally {
       setLoading(false);
       setEvent(null);

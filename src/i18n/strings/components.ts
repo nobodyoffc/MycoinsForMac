@@ -1,5 +1,11 @@
 export default {
   en: {
+    btcSegwit: 'SegWit (bc1q…)',
+    btcLegacy: 'Classic (1…)',
+    fchApiBorrowed:
+      "This watch-only ID has no private key, and the FCH API needs one to sign requests and decrypt replies. Its FCH data is fetched with the API of {fid} in this account, whose API balance pays for it.",
+    fchApiNone:
+      "FCH data can't be fetched: the FCH API needs an ID with a private key to sign requests and decrypt replies, and this account has only watch-only IDs. Add an ID with a private key to this account.",
     apiPayment: {
       title: 'API Balance Exhausted',
       desc: 'The FCH API service requires payment to continue. Send at least {amount} FCH to the service dealer:',
@@ -39,6 +45,12 @@ export default {
     },
   },
   zh: {
+    btcSegwit: '隔离见证 (bc1q…)',
+    btcLegacy: '传统 (1…)',
+    fchApiBorrowed:
+      '此观察 ID 没有私钥，而 FCH API 需要私钥来签名请求、解密回复。它的 FCH 数据通过本账户中 {fid} 的 API 获取，费用从该 ID 的 API 余额中支付。',
+    fchApiNone:
+      '无法获取 FCH 数据：FCH API 需要一个有私钥的 ID 来签名请求、解密回复，而本账户只有观察 ID。请在本账户中添加一个有私钥的 ID。',
     apiPayment: {
       title: 'API 余额已用尽',
       desc: 'FCH API 服务需要付款才能继续使用。请向服务商至少支付 {amount} FCH：',

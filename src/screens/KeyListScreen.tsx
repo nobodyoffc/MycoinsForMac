@@ -5,6 +5,7 @@ import {useWalletStore} from '../store/wallet-store';
 import {Avatar} from '../components/Avatar';
 import {formatAddress} from '../utils/format';
 import {useT} from '../i18n';
+import {appAlert} from '../components/AppDialog';
 
 const HOLD_MS = 3000;
 
@@ -63,7 +64,7 @@ export function KeyListScreen() {
       await removeKey(deleteTarget);
       setDeleteTarget(null);
     } catch (err) {
-      window.alert((err as Error).message);
+      appAlert((err as Error).message);
     }
   };
 

@@ -225,9 +225,11 @@ export class EthereumAPI implements CoinAPI {
   }
 
   async getNonce(address: string): Promise<number> {
+    // 'pending' counts TXs still in the mempool: a send made before the last one confirms
+    // gets the next nonce instead of replacing it.
     const result = await this.rpcCall('eth_getTransactionCount', [
       address,
-      'latest',
+      'pending',
     ]);
     return Number(BigInt(result || '0x0'));
   }
@@ -241,10 +243,23 @@ export class EthereumAPI implements CoinAPI {
     };
   }
 
+  /**
+   * Sends a signed TX. If that fails (a timeout, or "already known" / "nonce too low" when
+   * it is sent again), the node is asked for the TX by its hash: if it has it, it was sent.
+   */
   async broadcastTransaction(rawHex: string): Promise<string> {
     const txHex = rawHex.startsWith('0x') ? rawHex : '0x' + rawHex;
-    const result = await this.rpcCall('eth_sendRawTransaction', [txHex]);
-    return result;
+    const hash = '0x' + bytesToHex(keccak256(hexToBytes(txHex.slice(2))));
+    try {
+      return await this.rpcCall('eth_sendRawTransaction', [txHex]);
+    } catch (e) {
+      try {
+        if (await this.rpcDirect('eth_getTransactionByHash', [hash])) return hash;
+      } catch {
+        // no answer either: report the send's own error
+      }
+      throw e;
+    }
   }
 
   async getTransactionHistory(

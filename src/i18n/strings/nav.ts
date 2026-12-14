@@ -11,6 +11,7 @@ export default {
     tabKeys: 'Keys',
     tabSwap: 'Swap',
     tabSettings: 'Settings',
+    quit: 'Quit MyCoins',
     tabBack: 'Back',
   },
   zh: {
@@ -25,6 +26,7 @@ export default {
     tabKeys: '密钥',
     tabSwap: '兑换',
     tabSettings: '设置',
+    quit: '退出 MyCoins',
     tabBack: '返回',
   },
 };

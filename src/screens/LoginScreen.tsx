@@ -10,6 +10,9 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Set when no account opens with the password typed: it is shown as wrong,
+  // with the option to start a new account with it.
+  const [wrongPassword, setWrongPassword] = useState(false);
 
   const handleLogin = async () => {
     if (!password.trim()) {
@@ -17,15 +20,11 @@ export function LoginScreen() {
       return;
     }
     setError('');
+    setWrongPassword(false);
     setLoading(true);
     try {
       const success = await login(password);
-      if (!success) {
-        const ok = window.confirm(t('login.noAccountFound'));
-        if (ok) {
-          navigate('/create-account', {state: {password}});
-        }
-      }
+      if (!success) setWrongPassword(true);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -47,13 +46,17 @@ export function LoginScreen() {
         id="pw"
         type="password"
         value={password}
-        onChange={e => setPassword(e.target.value)}
+        onChange={e => {
+          setPassword(e.target.value);
+          setWrongPassword(false);
+        }}
         onKeyDown={onKeyDown}
         placeholder={t('login.passwordPlaceholder')}
         autoFocus
       />
 
       {error && <div className="error">{error}</div>}
+      {wrongPassword && <div className="error" role="alert">{t('login.wrongPassword')}</div>}
 
       <button
         className="btn"
@@ -62,11 +65,19 @@ export function LoginScreen() {
         {loading ? t('login.unlocking') : t('login.login')}
       </button>
 
-      <button
-        className="btn-ghost"
-        onClick={() => navigate('/create-account')}>
-        {t('login.createNewAccount')}
-      </button>
+      {wrongPassword ? (
+        <button
+          className="btn-ghost"
+          onClick={() => navigate('/create-account', {state: {password}})}>
+          {t('login.createWithPassword')}
+        </button>
+      ) : (
+        <button
+          className="btn-ghost"
+          onClick={() => navigate('/create-account')}>
+          {t('login.createNewAccount')}
+        </button>
+      )}
     </div>
   );
 }

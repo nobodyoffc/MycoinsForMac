@@ -211,6 +211,8 @@ export function encodeCashAddr(
 export function decodeCashAddr(address: string): {
   prefix: string;
   hash: Uint8Array;
+  /** 0 = P2PKH (q…), 1 = P2SH (p…), from the version byte. */
+  type: number;
 } {
   let prefix: string;
   let data: string;
@@ -252,5 +254,6 @@ export function decodeCashAddr(address: string): {
   return {
     prefix,
     hash: new Uint8Array(payloadBytes.slice(1)),
+    type: payloadBytes[0] >> 3,
   };
 }

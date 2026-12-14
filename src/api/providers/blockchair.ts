@@ -62,6 +62,13 @@ export class BlockchairAPI implements CoinAPI {
     return String(data.address?.balance ?? 0);
   }
 
+  async getRawTransaction(txid: string): Promise<string> {
+    const json = await this.fetchJson(`/raw/transaction/${txid}`);
+    const raw = json.data?.[txid]?.raw_transaction;
+    if (typeof raw !== 'string') throw new Error('Blockchair returned no raw transaction');
+    return raw;
+  }
+
   async getUTXOs(address: string): Promise<UTXO[]> {
     const json = await this.fetchJson(
       `/dashboards/address/${address}?limit=100`,

@@ -33,7 +33,7 @@ function addressToBytes(address: string): Uint8Array {
  * Build the unsigned EIP-1559 transaction payload for signing.
  * Format: 0x02 || RLP([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gasLimit, to, value, data, accessList])
  */
-function buildUnsignedPayload(params: EthTxParams): Uint8Array {
+export function buildUnsignedPayload(params: EthTxParams): Uint8Array {
   const fields: RLPInput[] = [
     bigintToRLPBytes(BigInt(params.chainId)),
     numberToRLPBytes(params.nonce),

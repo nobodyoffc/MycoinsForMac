@@ -1,4 +1,5 @@
-import {fromBase58Check} from '../../crypto/encoding';
+import {addressToScript} from '../address-script';
+import {CoinType} from '../types';
 import {getPublicKey} from '../../crypto/keys';
 import {
   TxInput,
@@ -8,9 +9,8 @@ import {
   signBtcTransaction,
 } from '../utxo-common';
 
-function decodeDogeAddress(address: string): Uint8Array {
-  const {hash} = fromBase58Check(address);
-  return hash;
+function scriptDogeOutput(address: string): Uint8Array {
+  return addressToScript(CoinType.DOGE, address);
 }
 
 const DOGE_DUST_LIMIT = 1000000; // 0.01 DOGE in koinu
@@ -47,7 +47,7 @@ export function buildDogeTransaction(params: {
     outputs,
     privateKey,
     publicKey,
-    decodeDogeAddress,
+    scriptDogeOutput,
     2, // version
     0, // lockTime
   );

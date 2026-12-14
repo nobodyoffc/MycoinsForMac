@@ -1,4 +1,5 @@
-import {decodeCashAddr} from '../../crypto/encoding';
+import {addressToScript} from '../address-script';
+import {CoinType} from '../types';
 import {getPublicKey} from '../../crypto/keys';
 import {
   TxInput,
@@ -8,9 +9,8 @@ import {
   signBchTransaction,
 } from '../utxo-common';
 
-function decodeBchAddress(address: string): Uint8Array {
-  const {hash} = decodeCashAddr(address);
-  return hash;
+function scriptBchOutput(address: string): Uint8Array {
+  return addressToScript(CoinType.BCH, address);
 }
 
 export function buildBchTransaction(params: {
@@ -44,7 +44,7 @@ export function buildBchTransaction(params: {
     outputs,
     privateKey,
     publicKey,
-    decodeBchAddress,
+    scriptBchOutput,
     0, // forkId
   );
 }

@@ -31,6 +31,7 @@ export default {
     mnemonicPassphrasePlaceholder: 'Optional',
     mnemonicPath: 'Derivation path',
     presetBtc: 'Bitcoin',
+    presetBtcSegwit: 'Bitcoin SegWit (bc1q)',
     presetBch: 'Bitcoin Cash',
     presetDoge: 'Dogecoin',
     presetEth: 'Ethereum',
@@ -46,7 +47,7 @@ export default {
     mnemonicIndex: 'Index',
     mnemonicGo: 'Go',
     mnemonicNote:
-      'MyCoins saves only the private keys of the addresses you tick, not the phrase; keep the phrase as their backup. Click an address to copy it. MyCoins uses legacy 1… Bitcoin addresses, so keys from SegWit (3…, bc1…) wallets are not offered.',
+      'MyCoins saves only the private keys of the addresses you tick, not the phrase; keep the phrase as their backup. Click an address to copy it. MyCoins watches each key\'s bc1q… and 1… Bitcoin addresses. Keys of nested SegWit (3…) and Taproot (bc1p…) wallets are not offered.',
     mnemonicImport: 'Import {n} key(s)',
     mnemonicDone: '{added} key(s) added, {skipped} already here.',
     mnemonicAllHere: 'Every ticked key is already here.',
@@ -115,6 +116,7 @@ export default {
     mnemonicPassphrasePlaceholder: '可选',
     mnemonicPath: '派生路径',
     presetBtc: '比特币',
+    presetBtcSegwit: '比特币隔离见证 (bc1q)',
     presetBch: '比特币现金',
     presetDoge: '狗狗币',
     presetEth: '以太坊',
@@ -130,7 +132,7 @@ export default {
     mnemonicIndex: '序号',
     mnemonicGo: '前往',
     mnemonicNote:
-      'MyCoins 只保存所勾选地址的私钥，不保存助记词；助记词即这些密钥的备份。点击地址可复制。MyCoins 的比特币使用传统 1… 地址，因此不提供隔离见证（3…、bc1…）钱包的密钥。',
+      'MyCoins 只保存所勾选地址的私钥，不保存助记词；助记词即这些密钥的备份。点击地址可复制。MyCoins 同时关注每个密钥的 bc1q… 与 1… 比特币地址；不提供嵌套隔离见证（3…）和 Taproot（bc1p…）钱包的密钥。',
     mnemonicImport: '导入 {n} 个密钥',
     mnemonicDone: '已添加 {added} 个密钥，{skipped} 个已存在。',
     mnemonicAllHere: '勾选的密钥都已存在。',

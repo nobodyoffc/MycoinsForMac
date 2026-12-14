@@ -5,6 +5,7 @@ import {useWalletStore} from '../store/wallet-store';
 import {CoinBalanceCard} from '../components/CoinBalanceCard';
 import {CoinType} from '../coins/types';
 import {useT} from '../i18n';
+import {FchApiNotice} from '../components/FchApiNotice';
 
 const COIN_ORDER: CoinType[] = [
   CoinType.BTC,
@@ -58,6 +59,7 @@ export function DashboardScreen() {
           {isLoading ? t('dashboard.refreshing') : t('dashboard.refresh')}
         </button>
       </div>
+      <FchApiNotice />
 
       {COIN_ORDER.map(coin => {
         const b = balances[coin];

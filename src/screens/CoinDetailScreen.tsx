@@ -6,6 +6,8 @@ import {COINS} from '../coins/registry';
 import {formatCoinBalance, coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
 import {useT, useLocaleTag} from '../i18n';
+import {CoinType} from '../coins/types';
+import {FchApiNotice} from '../components/FchApiNotice';
 
 export function CoinDetailScreen() {
   const t = useT();
@@ -71,8 +73,17 @@ export function CoinDetailScreen() {
         <div className="coin-hero-balance">
           {balanceText} {config.ticker}
         </div>
-        <div className="coin-hero-address">{balance.address}</div>
+        {coin === CoinType.BTC && balance.parts ? (
+          balance.parts.map(part => (
+            <div key={part.address} className="coin-hero-address">
+              {part.address}: {formatCoinBalance(part.balanceRaw, coin)}
+            </div>
+          ))
+        ) : (
+          <div className="coin-hero-address">{balance.address}</div>
+        )}
       </div>
+      {coin === CoinType.FCH && <FchApiNotice />}
 
       <div className="coin-actions">
         <button
@@ -84,7 +95,6 @@ export function CoinDetailScreen() {
         <button
           className="btn"
           style={{background: color}}
-          disabled={activeKey?.isWatchOnly}
           onClick={() => navigate(`/coins/${coin}/send`)}>
           {t('coinDetail.send')}
         </button>

@@ -7,6 +7,8 @@ export interface CoinAPI {
   getNonce?(address: string): Promise<number>;
   getGasPrice?(): Promise<GasEstimate>;
   broadcastTransaction(rawHex: string): Promise<string>;
+  /** The serialized TX (hex) with this txid. */
+  getRawTransaction?(txid: string): Promise<string>;
   getTransactionHistory(address: string, page?: number): Promise<Transaction[]>;
   estimateFee?(): Promise<FeeEstimate>;
 }

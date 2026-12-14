@@ -1,16 +1,16 @@
-import {fromBase58Check} from '../../crypto/encoding';
+import {btcInputVsize, signBtcSegwitTransaction} from './segwit';
+import {addressToScript} from '../address-script';
+import {CoinType} from '../types';
 import {getPublicKey} from '../../crypto/keys';
 import {
   TxInput,
   TxOutput,
   SignedTxResult,
   selectUTXOs,
-  signBtcTransaction,
 } from '../utxo-common';
 
-function decodeBtcAddress(address: string): Uint8Array {
-  const {hash} = fromBase58Check(address);
-  return hash;
+function scriptBtcOutput(address: string): Uint8Array {
+  return addressToScript(CoinType.BTC, address);
 }
 
 export function buildBtcTransaction(params: {
@@ -24,7 +24,7 @@ export function buildBtcTransaction(params: {
   const publicKey = getPublicKey(privateKey, true);
 
   const totalSend = recipients.reduce((s, r) => s + r.value, 0);
-  const {selected, fee} = selectUTXOs(utxos, totalSend, feeRate, recipients.length + 1);
+  const {selected, fee} = selectUTXOs(utxos, totalSend, feeRate, recipients.length + 1, btcInputVsize);
 
   const totalInput = selected.reduce((s, u) => s + u.value, 0);
   const change = totalInput - totalSend - fee;
@@ -38,5 +38,6 @@ export function buildBtcTransaction(params: {
     );
   }
 
-  return signBtcTransaction(selected, outputs, privateKey, publicKey, decodeBtcAddress);
+  // Inputs may be the key's bc1q… and 1… coins in any mix (each carries its script).
+  return signBtcSegwitTransaction(selected, outputs, privateKey, publicKey, scriptBtcOutput);
 }

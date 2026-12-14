@@ -33,6 +33,7 @@ import {SwapListScreen} from './screens/SwapListScreen';
 import {SwapDetailScreen} from './screens/SwapDetailScreen';
 import {SwapOrderScreen} from './screens/SwapOrderScreen';
 import {translate, useI18nStore} from './i18n';
+import {AppDialogHost} from './components/AppDialog';
 
 const DEFAULT_FCH_API = 'https://freecash.info/APIP';
 
@@ -149,6 +150,7 @@ export default function App() {
   return (
     <HashRouter>
       <AppRoutes />
+      <AppDialogHost />
     </HashRouter>
   );
 }

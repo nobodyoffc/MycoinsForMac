@@ -5,6 +5,7 @@ import {useAccountStore} from '../store/account-store';
 import {ScanField} from '../components/ScanField';
 import {MnemonicImportPanel} from '../components/MnemonicImportPanel';
 import {useT, type TFunc} from '../i18n';
+import {appAlert, appConfirm} from '../components/AppDialog';
 
 type ImportMode = 'random' | 'hex' | 'wif' | 'secret' | 'mnemonic' | 'pubkey' | 'cipher';
 
@@ -77,7 +78,7 @@ export function AddKeyScreen() {
     if (
       mode === 'secret' &&
       secretKdf === 'sha256' &&
-      !window.confirm(`${t('addKey.kdfSha256WarnTitle')}\n\n${t('addKey.kdfSha256WarnMsg')}`)
+      !(await appConfirm(`${t('addKey.kdfSha256WarnTitle')}\n\n${t('addKey.kdfSha256WarnMsg')}`))
     ) {
       return;
     }
@@ -114,7 +115,7 @@ export function AddKeyScreen() {
           entry = await importKeyCipher(inputValue.trim(), cipherPassword);
           break;
       }
-      window.alert(t('addKey.keyAdded', {id: entry!.id}));
+      void appAlert(t('addKey.keyAdded', {id: entry!.id}));
       navigate('/keys');
     } catch (err) {
       setError((err as Error).message);
@@ -133,7 +134,7 @@ export function AddKeyScreen() {
     if (added.length === 0) {
       throw new Error(t('addKey.mnemonicAllHere'));
     }
-    window.alert(t('addKey.mnemonicDone', {added: added.length, skipped}));
+    void appAlert(t('addKey.mnemonicDone', {added: added.length, skipped}));
     navigate('/keys');
   };
 
@@ -172,11 +173,18 @@ export function AddKeyScreen() {
           <div className="form-group">
             <label>{inputLabel(t, mode)}</label>
             {isSecret ? (
+              // Shown, not masked: the key comes from exactly these characters,
+              // so the user has to be able to check them.
               <input
-                type="password"
+                type="text"
+                className="mono"
                 value={inputValue}
                 onChange={e => setInputValue(e.target.value)}
                 placeholder={inputPlaceholder(t, mode)}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
               />
             ) : (
               <ScanField

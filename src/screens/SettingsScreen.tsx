@@ -14,6 +14,7 @@ import {setProvider, reinitializeFchProviders} from '../api/api-registry';
 import {APP_VERSION_LABEL} from '../utils/version';
 import {useT, useI18nStore, LangSetting} from '../i18n';
 import {openUrl} from '@tauri-apps/plugin-opener';
+import {appConfirm} from '../components/AppDialog';
 
 const LANGUAGE_OPTIONS: {value: LangSetting; labelKey: string}[] = [
   {value: 'system', labelKey: 'settings.langSystem'},
@@ -236,8 +237,8 @@ export function SettingsScreen() {
     }, 2000);
   };
 
-  const handleLogout = () => {
-    if (window.confirm(t('settings.logoutConfirm'))) {
+  const handleLogout = async () => {
+    if (await appConfirm(t('settings.logoutConfirm'))) {
       clearWallet();
       logout();
     }

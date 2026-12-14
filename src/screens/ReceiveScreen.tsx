@@ -6,6 +6,9 @@ import {COINS} from '../coins/registry';
 import {coinColor} from '../utils/format';
 import {parseCoin} from '../utils/coin-param';
 import {useT} from '../i18n';
+import {CoinType} from '../coins/types';
+import {btcAddressPair} from '../crypto/address';
+import {BtcAddressSwitch, BtcAddressKind} from '../components/BtcAddressSwitch';
 
 export function ReceiveScreen() {
   const t = useT();
@@ -13,6 +16,8 @@ export function ReceiveScreen() {
   const coin = parseCoin(coinParam);
   const balance = useWalletStore(s => (coin ? s.balances[coin] : null));
   const [copied, setCopied] = useState(false);
+  // BTC: the key's bc1q… address by default, or its classic 1… address.
+  const [btcKind, setBtcKind] = useState<BtcAddressKind>('segwit');
 
   if (!coin || !balance) {
     return <Navigate to="/dashboard" replace />;
@@ -20,7 +25,8 @@ export function ReceiveScreen() {
 
   const config = COINS[coin];
   const color = coinColor(coin);
-  const address = balance.address;
+  const btcPair = coin === CoinType.BTC ? btcAddressPair(balance.address) : null;
+  const address = btcPair ? btcPair[btcKind] : balance.address;
 
   const handleCopy = async () => {
     if (!address) return;
@@ -38,6 +44,12 @@ export function ReceiveScreen() {
           {t('receive.title', {coin: config.name})}
         </div>
       </div>
+
+      {btcPair && (
+        <div style={{marginTop: 'var(--space-md)'}}>
+          <BtcAddressSwitch value={btcKind} onChange={setBtcKind} />
+        </div>
+      )}
 
       <div className="qr-container">
         {address ? (

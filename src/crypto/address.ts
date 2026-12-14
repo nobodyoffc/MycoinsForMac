@@ -1,7 +1,8 @@
 import {Point} from '@noble/secp256k1';
 import {hash160, keccak256} from './hash';
 import {getPublicKey} from './keys';
-import {toBase58Check, encodeCashAddr, bytesToHex} from './encoding';
+import {toBase58Check, encodeCashAddr, bytesToHex, fromBase58Check} from './encoding';
+import {decodeSegwitAddress, encodeSegwitAddress} from '../coins/address-script';
 import {CoinType} from '../coins/types';
 
 export {CoinType};
@@ -50,6 +51,35 @@ export function pubKeyToAddress(
   }
 }
 
+// --- BTC: one key, two addresses ---
+// MyCoins' BTC address is native SegWit (bc1q…, P2WPKH). The same key's classic
+// address (1…, P2PKH) has the same hash160, so each converts to the other without
+// the key. Both are watched and spent; bc1q… is the default for receiving and change.
+
+/** The key's native SegWit address (bc1q…). */
+export function pubKeyToBtcSegwitAddress(pubKey: Uint8Array): string {
+  return encodeSegwitAddress('bc', 0, hash160(pubKey));
+}
+
+/** The bc1q… and 1… addresses of the key behind either one; null for any other address. */
+export function btcAddressPair(address: string): {segwit: string; legacy: string} | null {
+  const a = address.trim();
+  let hash: Uint8Array | null = null;
+  if (/^bc1/i.test(a)) {
+    const w = decodeSegwitAddress('bc', a);
+    if (w && w.version === 0 && w.program.length === 20) hash = w.program;
+  } else {
+    try {
+      const d = fromBase58Check(a);
+      if (d.version === 0x00 && d.hash.length === 20) hash = d.hash;
+    } catch {
+      hash = null;
+    }
+  }
+  if (!hash) return null;
+  return {segwit: encodeSegwitAddress('bc', 0, hash), legacy: toBase58Check(hash, 0x00)};
+}
+
 export function privateKeyToAddresses(
   privateKey: Uint8Array,
 ): Record<CoinType, string> {
@@ -58,7 +88,7 @@ export function privateKeyToAddresses(
   const addresses: Partial<Record<CoinType, string>> = {};
 
   // UTXO coins use compressed pubkey
-  addresses[CoinType.BTC] = pubKeyToAddress(compressedPubKey, CoinType.BTC);
+  addresses[CoinType.BTC] = pubKeyToBtcSegwitAddress(compressedPubKey);
   addresses[CoinType.BCH] = pubKeyToAddress(compressedPubKey, CoinType.BCH);
   addresses[CoinType.FCH] = pubKeyToAddress(compressedPubKey, CoinType.FCH);
   addresses[CoinType.DOGE] = pubKeyToAddress(compressedPubKey, CoinType.DOGE);
@@ -76,7 +106,7 @@ export function publicKeyToAddresses(
 ): Record<CoinType, string> {
   const addresses: Partial<Record<CoinType, string>> = {};
 
-  addresses[CoinType.BTC] = pubKeyToAddress(pubKey, CoinType.BTC);
+  addresses[CoinType.BTC] = pubKeyToBtcSegwitAddress(pubKey);
   addresses[CoinType.BCH] = pubKeyToAddress(pubKey, CoinType.BCH);
   addresses[CoinType.FCH] = pubKeyToAddress(pubKey, CoinType.FCH);
   addresses[CoinType.DOGE] = pubKeyToAddress(pubKey, CoinType.DOGE);

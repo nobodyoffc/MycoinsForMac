@@ -58,7 +58,7 @@ export class BlockCypherAPI implements CoinAPI {
 
   async getUTXOs(address: string): Promise<UTXO[]> {
     const json = await this.fetchJson(
-      `/addrs/${address}?unspentOnly=true&includeScript=true&limit=50`,
+      `/addrs/${address}?unspentOnly=true&includeScript=true&limit=2000`,
     );
     // Merge confirmed (txrefs) and unconfirmed (unconfirmed_txrefs) UTXOs
     const allRefs: any[] = [
@@ -77,6 +77,12 @@ export class BlockCypherAPI implements CoinAPI {
         value: ref.value,
         scriptPubKey: ref.script || '',
       }));
+  }
+
+  async getRawTransaction(txid: string): Promise<string> {
+    const json = await this.fetchJson(`/txs/${txid}?includeHex=true&limit=1`);
+    if (typeof json.hex !== 'string') throw new Error('BlockCypher returned no raw transaction');
+    return json.hex;
   }
 
   async broadcastTransaction(rawHex: string): Promise<string> {

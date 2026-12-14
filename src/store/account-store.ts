@@ -13,6 +13,49 @@ import {CoinType} from '../coins/types';
 import {bytesToHex, hexToBytes} from '../crypto/encoding';
 import {SecretKdf} from '../crypto/kdf';
 import {getFCHCommonApi, getFCHLegacyApi} from '../api/api-registry';
+import {useWalletStore} from './wallet-store';
+
+// The key whose private key signs and decrypts FCH API calls (and pays for them).
+// Mirrored into the store's `fchApiKeyId`, so screens can say whose API is in use.
+let apiKeyId: string | null = null;
+
+function setApiKeyId(id: string | null) {
+  apiKeyId = id;
+  useAccountStore.setState({fchApiKeyId: id});
+}
+
+/**
+ * The key to talk to the FCH API with while `active` is selected. A key with a
+ * private key uses its own. A watch-only key has none, so it borrows one from the
+ * same account: the one already in use if it belongs to this account, else the
+ * first. The API is asked about the watch-only address; only the session key differs.
+ */
+export function pickFchApiKey(active: KeyEntry | undefined | null, keys: KeyEntry[]): KeyEntry | null {
+  if (active?.privateKey) return active;
+  const current = keys.find(k => k.id === apiKeyId && k.privateKey);
+  return current ?? keys.find(k => k.privateKey) ?? null;
+}
+
+function clearFchApiKeys() {
+  setApiKeyId(null);
+  try {
+    getFCHCommonApi().clearClientKey();
+    getFCHLegacyApi().clearClientKey();
+  } catch {
+    // API registry not set up yet: nothing to clear.
+  }
+}
+
+async function applyFchApiKeyFor(active: KeyEntry | undefined | null, keys: KeyEntry[]) {
+  const key = pickFchApiKey(active, keys);
+  if (!key) {
+    // An account of watch-only keys only: FCH can't be asked; its balance shows '!'.
+    clearFchApiKeys();
+    return;
+  }
+  if (key.id === apiKeyId) return;
+  await setupFchApiKeys(key);
+}
 
 function freshArgon2idParams(): KdfParams {
   return {
@@ -27,6 +70,7 @@ async function setupFchApiKeys(key: KeyEntry) {
   try {
     const commonApi = getFCHCommonApi();
     if (key.privateKey) {
+      setApiKeyId(key.id);
       const privHex = bytesToHex(key.privateKey);
       // Set the legacy client key first: it's local and must not depend on the
       // network call below succeeding (serviceSearch needs it).
@@ -55,6 +99,8 @@ interface AccountState {
   // Key state
   keys: KeyEntry[];
   activeKeyId: string | null;
+  /** The key the FCH API is used with (a watch-only key borrows one); null if none can be. */
+  fchApiKeyId: string | null;
 
   // Account list
   availableAccounts: string[]; // account IDs
@@ -89,6 +135,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   keystoreManager: null,
   keys: [],
   activeKeyId: null,
+  fchApiKeyId: null,
   availableAccounts: [],
 
   setKeystoreManager: (km: KeystoreManager) => {
@@ -145,10 +192,11 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     const activeKey = keyManager.getActiveKey();
     const activeKeyId = activeKey?.id ?? null;
 
+    // Never show (or keep fetching for) the previous account's wallet.
+    useWalletStore.getState().clearWallet();
     // Set up FCH common API encryption keys BEFORE setting logged in
-    if (activeKey?.privateKey) {
-      await setupFchApiKeys(activeKey);
-    }
+    clearFchApiKeys();
+    await applyFchApiKeyFor(activeKey, keys);
 
     set({
       isLoggedIn: true,
@@ -180,10 +228,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     // Auto-generate a first key
     const firstKey = await keyManager.addRandomKey();
 
+    useWalletStore.getState().clearWallet();
     // Set up FCH common API encryption keys BEFORE setting logged in
-    if (firstKey.privateKey) {
-      await setupFchApiKeys(firstKey);
-    }
+    clearFchApiKeys();
+    await applyFchApiKeyFor(firstKey, keyManager.listKeys());
 
     set({
       isLoggedIn: true,
@@ -202,6 +250,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     if (keyManager) {
       keyManager.clear();
     }
+    // The decrypted API key and the wallet go with the account.
+    clearFchApiKeys();
+    useWalletStore.getState().clearWallet();
     set({
       isLoggedIn: false,
       currentAccount: null,
@@ -215,6 +266,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     const {keyManager} = get();
     if (keyManager) {
       set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     }
   },
 
@@ -227,9 +282,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         .catch(e => console.warn('[setActiveKey] failed to persist:', e?.message));
       set({activeKeyId: fchAddress});
       const key = keys.find(k => k.id === fchAddress);
-      if (key?.privateKey) {
-        setupFchApiKeys(key);
-      }
+      applyFchApiKeyFor(key, keys);
     }
   },
 
@@ -240,6 +293,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.addRandomKey();
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -250,6 +307,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.importKeyHex(hex);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -260,6 +321,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.importKeyWIF(wif);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -270,6 +335,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.importKeyFromSecret(secret, kdf, onProgress);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -280,6 +349,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.importPublicKey(pubKeyHex);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -290,6 +363,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const entry = await keyManager.importKeyCipher(cipherJson, password);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return entry;
   },
 
@@ -300,6 +377,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     const result = await keyManager.importPrivateKeys(privKeys);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
     return result;
   },
 
@@ -308,6 +389,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     if (!keyManager) return;
     await keyManager.markBackedUp(fchAddress);
     set({keys: keyManager.listKeys()});
+    if (!apiKeyId) {
+      // The first key with a private key in a watch-only account switches FCH on.
+      applyFchApiKeyFor(keyManager.getActiveKey(), keyManager.listKeys());
+    }
   },
 
   removeKey: async (fchAddress: string) => {
@@ -322,6 +407,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       // No keys left — delete the account and logout
       await keystoreManager.delete(currentAccount.id);
       keyManager.clear();
+      clearFchApiKeys();
+      useWalletStore.getState().clearWallet();
       set({
         isLoggedIn: false,
         currentAccount: null,
@@ -334,6 +421,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       set({availableAccounts: accounts});
     } else {
       const active = keyManager.getActiveKey();
+      if (apiKeyId === fchAddress) {
+        clearFchApiKeys();
+      }
+      await applyFchApiKeyFor(active, keys);
       set({keys, activeKeyId: active?.id || null});
     }
   },

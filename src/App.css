@@ -180,8 +180,21 @@ a:hover {
   flex-shrink: 0;
 }
 
+.sidebar-quit {
+  margin: auto var(--space-sm) var(--space-sm);
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sidebar-quit:hover {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--color-error);
+}
+
 .sidebar-bottom {
-  margin-top: auto;
   padding: var(--space-sm);
   border-top: 1px solid var(--color-border);
   font-size: var(--font-sm);

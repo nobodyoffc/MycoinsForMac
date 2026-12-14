@@ -117,6 +117,11 @@ export class CommonAPI implements CoinAPI {
     this.serverPubkey = hexToBytes(serverPubkeyHex);
   }
 
+  /** Forget the client key (logout). The server pubkey and service info stay. */
+  clearClientKey() {
+    this.clientPrivateKey = null;
+  }
+
   getServiceInfo(): FCHServiceInfo | null {
     return this.serviceInfo;
   }
@@ -135,7 +140,11 @@ export class CommonAPI implements CoinAPI {
   /** Like encryptedPost, but returns the whole decrypted response (data, got, total, last...). */
   private async encryptedPostRaw(endpoint: string, params: Record<string, string>): Promise<any> {
     await this.ensureReady();
-    if (!this.clientPrivateKey || !this.serverPubkey) {
+    if (!this.clientPrivateKey) {
+      // Not a server problem: no key in this account can sign FCH API requests.
+      throw new Error('No ID with a private key in this account for the FCH API');
+    }
+    if (!this.serverPubkey) {
       throw new Error(`[CommonAPI] FCH API not ready (server may be offline)`);
     }
 
