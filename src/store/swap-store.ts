@@ -14,10 +14,16 @@ const SWAPS_KEY = 'orders';
 export const SWAP_STALE_MS = 6 * 60 * 60 * 1000;
 // Stop polling open orders after this long; they stay visible.
 const SWAP_TRACK_MAX_MS = 7 * 24 * 60 * 60 * 1000;
-// Incoming tx counts as the payout if its amount is within this band of the
-// estimate (the dealer prices at processing time, so it can drift).
+// Incoming tx counts as the payout straight away if its amount is within this
+// band of the estimate (the dealer prices at processing time, so it can drift).
 const PAYOUT_MIN_RATIO = 0.5;
 const PAYOUT_MAX_RATIO = 1.5;
+// When the pool is thin, or other swaps were processed first, the payout can
+// land far outside that band. Once the dealer must have processed the deposit
+// (it has the confirmations the service needs, or it was seen this long ago)
+// the first new incoming tx after the deposit's block is taken as the payout
+// whatever its size, flagged as a loose match the user can reject.
+const LOOSE_MATCH_AFTER_MS = 2 * 60 * 60 * 1000;
 // Tolerance for clock skew between this machine and block timestamps.
 const TIME_SKEW_S = 10 * 60;
 
@@ -40,16 +46,25 @@ export interface SwapOrder {
   confirmsNeeded: number;
   depositSeen: boolean;
   depositConfirms: number;
+  depositTime?: number; // block time of the deposit, s (0/absent = unknown)
 
   // Leg 2: pool -> user
   receiveCoin: CoinType;
   receiveAddress: string;
   expectedRaw: string;
+  // The receive coin's pool reserve when the order was made: no payout can be
+  // bigger. Absent on older orders.
+  receivePoolRaw?: string;
+  priceImpact?: number; // 0..1, as estimated when the order was made
   // Incoming txids already on the receive address before the deposit; any of
   // these can never be the payout. null = snapshot failed, rely on time only.
   baselineTxids: string[] | null;
   payoutTxid?: string;
   payoutRaw?: string;
+  // Matched by timing, not by amount: it may be some other incoming payment.
+  payoutLoose?: boolean;
+  // Incoming txids the user said are not the payout.
+  rejectedTxids?: string[];
   completedAt?: number;
 
   dismissedAt?: number;
@@ -105,31 +120,62 @@ export async function snapshotIncoming(
   }
 }
 
-function findPayout(
+export interface PayoutMatch {
+  tx: Transaction;
+  loose: boolean;
+}
+
+export function findPayout(
   order: SwapOrder,
   history: Transaction[],
   claimed: Set<string>,
-): Transaction | undefined {
+  now = Date.now(),
+): PayoutMatch | undefined {
   const expected = Number(order.expectedRaw);
   const baseline = new Set(order.baselineTxids ?? []);
+  const rejected = new Set(order.rejectedTxids ?? []);
   const sinceS = Math.floor(order.createdAt / 1000) - TIME_SKEW_S;
-  const candidates = history.filter(t => {
-    if (t.direction !== 'in') return false;
-    if (t.txid === order.id || baseline.has(t.txid) || claimed.has(t.txid)) {
-      return false;
-    }
-    // timestamp 0 = unknown/unconfirmed; only the baseline can exclude it.
-    if (t.timestamp > 0 && t.timestamp < sinceS) return false;
-    if (expected > 0) {
-      const amt = Number(t.amount);
-      if (amt < expected * PAYOUT_MIN_RATIO || amt > expected * PAYOUT_MAX_RATIO) {
+  // Histories are newest-first; the oldest qualifying tx is the likeliest.
+  const candidates = history
+    .filter(t => {
+      if (t.direction !== 'in' || !(Number(t.amount) > 0)) return false;
+      if (
+        t.txid === order.id ||
+        baseline.has(t.txid) ||
+        rejected.has(t.txid) ||
+        claimed.has(t.txid)
+      ) {
         return false;
       }
-    }
-    return true;
-  });
-  // Histories are newest-first; the oldest qualifying tx is the likeliest.
-  return candidates[candidates.length - 1];
+      // timestamp 0 = unknown/unconfirmed; only the baseline can exclude it.
+      return !(t.timestamp > 0 && t.timestamp < sinceS);
+    })
+    .reverse();
+
+  const inBand = (t: Transaction) => {
+    if (!(expected > 0)) return true;
+    const amt = Number(t.amount);
+    return amt >= expected * PAYOUT_MIN_RATIO && amt <= expected * PAYOUT_MAX_RATIO;
+  };
+  const strict = candidates.find(inBand);
+  if (strict) return {tx: strict, loose: false};
+
+  // Loose match: only once the dealer must have acted on the deposit.
+  const processed =
+    order.depositSeen &&
+    (order.depositConfirms >= Math.max(1, order.confirmsNeeded) ||
+      now - order.createdAt > LOOSE_MATCH_AFTER_MS);
+  if (!processed) return undefined;
+  const pool = Number(order.receivePoolRaw);
+  const cap = Math.max(expected * PAYOUT_MAX_RATIO, pool > 0 ? pool : 0);
+  const depS = (order.depositTime ?? 0) - TIME_SKEW_S;
+  const loose = candidates.find(
+    t =>
+      (cap <= 0 || Number(t.amount) <= cap) &&
+      // The dealer pays only after the deposit is in a block.
+      !(order.depositTime && t.timestamp > 0 && t.timestamp < depS),
+  );
+  return loose ? {tx: loose, loose: true} : undefined;
 }
 
 interface SwapState {
@@ -141,6 +187,7 @@ interface SwapState {
   addOrder: (order: SwapOrder) => void;
   dismissOrder: (id: string) => void;
   removeOrder: (id: string) => void;
+  rejectPayout: (id: string) => void;
   checkOrders: (keyId: string) => Promise<void>;
 }
 
@@ -179,6 +226,25 @@ export const useSwapStore = create<SwapState>((set, get) => ({
     const orders = get().orders.filter(o => o.id !== id);
     set({orders});
     persist(orders);
+  },
+
+  rejectPayout: id => {
+    const orders = get().orders.map(o => {
+      if (o.id !== id || !o.payoutTxid) return o;
+      const next: SwapOrder = {
+        ...o,
+        rejectedTxids: [...(o.rejectedTxids ?? []), o.payoutTxid],
+      };
+      delete next.payoutTxid;
+      delete next.payoutRaw;
+      delete next.payoutLoose;
+      delete next.completedAt;
+      return next;
+    });
+    set({orders});
+    persist(orders);
+    const o = orders.find(x => x.id === id);
+    if (o) get().checkOrders(o.keyId);
   },
 
   checkOrders: async keyId => {
@@ -220,15 +286,18 @@ export const useSwapStore = create<SwapState>((set, get) => ({
         if (dep) {
           patch.depositSeen = true;
           patch.depositConfirms = dep.confirmations;
+          if (dep.timestamp > 0) patch.depositTime = dep.timestamp;
         }
 
         const recvTxs = await history(o.receiveCoin, o.receiveAddress);
         if (recvTxs) {
-          const payout = findPayout(o, recvTxs, claimed);
-          if (payout) {
+          const match = findPayout({...o, ...patch}, recvTxs, claimed);
+          if (match) {
+            const payout = match.tx;
             claimed.add(payout.txid);
             patch.payoutTxid = payout.txid;
             patch.payoutRaw = payout.amount;
+            patch.payoutLoose = match.loose;
             patch.completedAt = Date.now();
             // A payout implies the deposit landed even if its history lags.
             patch.depositSeen = true;

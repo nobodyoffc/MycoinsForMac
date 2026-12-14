@@ -29,6 +29,11 @@ export default {
     dealer: 'Dealer',
     matchHint:
       'The payout is matched by a new incoming {tick} transaction near the expected amount. If it doesn\'t look right, check with the service provider.',
+    looseNotice:
+      'This payout was matched by timing: it is the first new incoming {tick} transaction after your deposit was processed, but its amount is far from the estimate. If it is a different payment, tap below and tracking will continue.',
+    notThisPayout: 'Not this payout',
+    diffLess: 'You received {pct}% less than estimated. The pool price moved before the dealer processed your deposit (a large amount, a small pool, or other swaps priced first).',
+    diffMore: 'You received {pct}% more than estimated: swaps in the other direction moved the price in your favour before yours was processed.',
     checkNow: 'Check now',
     checking: 'Checking…',
     stopTracking: 'Stop tracking',
@@ -66,6 +71,11 @@ export default {
     dealer: '交易商',
     matchHint:
       '支付是按一笔新的、金额接近预计值的 {tick} 入账交易识别的。如有疑问，请向服务提供方核实。',
+    looseNotice:
+      '此支付是按时间匹配的：它是你的存入被处理后第一笔新的 {tick} 入账交易，但金额与预计相差较大。如果它是另一笔付款，请点击下方按钮，将继续跟踪。',
+    notThisPayout: '不是这笔支付',
+    diffLess: '实际获得比预计少 {pct}%。交易商处理你的存入前，资金池价格已变化（金额较大、资金池较小，或有其他兑换先被定价）。',
+    diffMore: '实际获得比预计多 {pct}%：在你的兑换被处理前，反向兑换使价格朝有利于你的方向变化。',
     checkNow: '立即检查',
     checking: '检查中…',
     stopTracking: '停止跟踪',

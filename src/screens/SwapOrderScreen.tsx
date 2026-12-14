@@ -58,6 +58,7 @@ export function SwapOrderScreen() {
   const checkOrders = useSwapStore(s => s.checkOrders);
   const dismissOrder = useSwapStore(s => s.dismissOrder);
   const removeOrder = useSwapStore(s => s.removeOrder);
+  const rejectPayout = useSwapStore(s => s.rejectPayout);
 
   if (!loaded) return <div className="empty-state">{t('common.loading')}</div>;
   if (!order) return <Navigate to="/swaps" replace />;
@@ -67,6 +68,12 @@ export function SwapOrderScreen() {
   const recvTick = order.receiveCoin;
   const depositDone = order.depositSeen;
   const payoutDone = status === 'completed';
+  // Received vs estimated, in percent (negative = less than estimated).
+  const expectedNum = Number(order.expectedRaw);
+  const diffPct =
+    payoutDone && expectedNum > 0
+      ? ((Number(order.payoutRaw || 0) - expectedNum) / expectedNum) * 100
+      : 0;
 
   return (
     <div>
@@ -109,6 +116,10 @@ export function SwapOrderScreen() {
               label={t('swapOrder.received')}
               value={`${formatCoinBalance(order.payoutRaw || '0', order.receiveCoin)} ${recvTick}`}
             />
+            <Row
+              label={t('swapOrder.expected')}
+              value={`~${formatCoinBalance(order.expectedRaw, order.receiveCoin)} ${recvTick}`}
+            />
             <CopyRow label={t('swapOrder.txid')} value={order.payoutTxid!} />
           </>
         ) : (
@@ -136,7 +147,27 @@ export function SwapOrderScreen() {
         </div>
       )}
 
-      {payoutDone && (
+      {payoutDone && Math.abs(diffPct) >= 5 && (
+        <div className="swap-notice">
+          {t(diffPct < 0 ? 'swapOrder.diffLess' : 'swapOrder.diffMore', {
+            pct: Math.abs(diffPct).toFixed(1),
+          })}
+        </div>
+      )}
+
+      {payoutDone && order.payoutLoose && (
+        <div className="swap-notice">
+          {t('swapOrder.looseNotice', {tick: recvTick})}
+          <button
+            className="btn-ghost"
+            style={{width: '100%', marginTop: 'var(--space-sm)'}}
+            onClick={() => rejectPayout(order.id)}>
+            {t('swapOrder.notThisPayout')}
+          </button>
+        </div>
+      )}
+
+      {payoutDone && !order.payoutLoose && (
         <div className="swap-hint">
           {t('swapOrder.matchHint', {tick: recvTick})}
         </div>

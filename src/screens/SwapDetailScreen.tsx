@@ -10,10 +10,11 @@ import {useWalletStore} from '../store/wallet-store';
 import type {SwapService} from './SwapListScreen';
 import {snapshotIncoming, useSwapStore} from '../store/swap-store';
 import {SWAP_ACT_SUFFIX, specialSwapAct} from '../utils/swap-act';
+import {IMPACT_HIGH, IMPACT_WARN, estimateSwap} from '../utils/swap-math';
 import {useT} from '../i18n';
 import {btcAddressPair} from '../crypto/address';
 import {BtcAddressSwitch, BtcAddressKind} from '../components/BtcAddressSwitch';
-import {appAlert} from '../components/AppDialog';
+import {appAlert, appConfirm} from '../components/AppDialog';
 
 const TICKER_MAP: Record<string, CoinType> = {
   btc: CoinType.BTC,
@@ -75,33 +76,39 @@ export function SwapDetailScreen() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [priceImpact, setPriceImpact] = useState(0);
 
   useEffect(() => {
-    if (!service) return;
-    const p = service.params;
-    const goodsCoin = tickerToCoinType(p.gTick);
-    const moneyCoin = tickerToCoinType(p.mTick);
-
-    (async () => {
-      setLoadingPool(true);
-      try {
-        if (goodsCoin) {
-          setGDecimals(COINS[goodsCoin].decimals);
-          const bal = await getProvider(goodsCoin).getBalance(p.gAddr);
-          setGPoolRaw(Number(bal));
-        }
-        if (moneyCoin) {
-          setMDecimals(COINS[moneyCoin].decimals);
-          const bal = await getProvider(moneyCoin).getBalance(p.mAddr);
-          setMPoolRaw(Number(bal));
-        }
-      } catch (err) {
-        console.warn('[SwapDetail] pool fetch failed:', (err as Error).message);
-      } finally {
-        setLoadingPool(false);
-      }
-    })();
+    if (service) void fetchPool(service);
   }, [service]);
+
+  /** Reads both pool reserves and returns them. */
+  async function fetchPool(svc: SwapService): Promise<{g: number; m: number} | null> {
+    const sp = svc.params;
+    const gc = tickerToCoinType(sp.gTick);
+    const mc = tickerToCoinType(sp.mTick);
+    setLoadingPool(true);
+    try {
+      let g = 0;
+      let m = 0;
+      if (gc) {
+        setGDecimals(COINS[gc].decimals);
+        g = Number(await getProvider(gc).getBalance(sp.gAddr));
+        setGPoolRaw(g);
+      }
+      if (mc) {
+        setMDecimals(COINS[mc].decimals);
+        m = Number(await getProvider(mc).getBalance(sp.mAddr));
+        setMPoolRaw(m);
+      }
+      return {g, m};
+    } catch (err) {
+      console.warn('[SwapDetail] pool fetch failed:', (err as Error).message);
+      return null;
+    } finally {
+      setLoadingPool(false);
+    }
+  }
 
   if (!service) {
     return <Navigate to="/swaps" replace />;
@@ -141,35 +148,31 @@ export function SwapDetailScreen() {
         : gPoolRaw / Math.pow(10, gDecimals) / (mPoolRaw / Math.pow(10, mDecimals))
       : 0;
 
-  const calculate = (input: string) => {
-    setInputAmount(input);
-    const x = gPoolRaw;
-    const y = mPoolRaw;
-    if (x === 0 || y === 0 || !input || parseFloat(input) <= 0) {
-      setOutputAmount('');
-      return;
-    }
-    const k = x * y;
-    const inDecimals = direction === 'buyMoney' ? gDecimals : mDecimals;
-    const outDecimals = direction === 'buyMoney' ? mDecimals : gDecimals;
-    const deltaIn = toRaw(input, inDecimals);
-
-    if (direction === 'buyMoney') {
-      const newX = x + deltaIn;
-      const newY = Math.floor(k / newX);
-      const deltaOut = y - newY;
-      const received = Math.floor(deltaOut * (1 - swapFeeRate));
-      setOutputAmount(received > 0 ? toHuman(received, outDecimals) : '0');
-    } else {
-      const newY = y + deltaIn;
-      const newX = Math.floor(k / newY);
-      const deltaOut = x - newX;
-      const received = Math.floor(deltaOut * (1 - swapFeeRate));
-      setOutputAmount(received > 0 ? toHuman(received, outDecimals) : '0');
-    }
+  // AMM calculation: x*y=k, against the given (or last read) reserves.
+  const estimateFor = (input: string, g = gPoolRaw, m = mPoolRaw) => {
+    if (!input || !(parseFloat(input) > 0)) return null;
+    const deltaIn = toRaw(input, direction === 'buyMoney' ? gDecimals : mDecimals);
+    return direction === 'buyMoney'
+      ? estimateSwap(g, m, deltaIn, swapFeeRate)
+      : estimateSwap(m, g, deltaIn, swapFeeRate);
   };
 
-  const handleSwap = () => {
+  const calculate = (input: string) => {
+    setInputAmount(input);
+    const est = estimateFor(input);
+    setOutputAmount(est ? toHuman(est.outRaw, receiveDecimals) : '');
+    setPriceImpact(est ? est.priceImpact : 0);
+  };
+
+  const impactColor =
+    priceImpact >= IMPACT_HIGH
+      ? 'var(--color-error)'
+      : priceImpact >= IMPACT_WARN
+        ? 'var(--color-warning)'
+        : undefined;
+  const showRisk = !!outputAmount && priceImpact >= IMPACT_WARN;
+
+  const handleSwap = async () => {
     setModalError('');
     if (!inputAmount || parseFloat(inputAmount) <= 0) {
       void appAlert(t('swapDetail.enterAmount'));
@@ -191,6 +194,42 @@ export function SwapDetailScreen() {
     }
     if (activeKey?.isWatchOnly) {
       void appAlert(t('swapDetail.watchOnlyError'));
+      return;
+    }
+
+    // Re-read the pool: the page may have been open a while.
+    const before = estimateFor(inputAmount);
+    const fresh = await fetchPool(service);
+    const est = fresh ? estimateFor(inputAmount, fresh.g, fresh.m) : before;
+    if (!est || est.outRaw <= 0) {
+      void appAlert(t('swapDetail.noOutput'));
+      return;
+    }
+    const outHuman = toHuman(est.outRaw, receiveDecimals);
+    setOutputAmount(outHuman);
+    setPriceImpact(est.priceImpact);
+
+    const reasons: string[] = [];
+    if (before && est.outRaw < before.outRaw * 0.99) {
+      reasons.push(
+        t('swapDetail.riskPoolMoved', {
+          was: toHuman(before.outRaw, receiveDecimals),
+          now: outHuman,
+          tick: receiveTick,
+        }),
+      );
+    }
+    if (est.priceImpact >= IMPACT_HIGH) {
+      reasons.push(
+        t('swapDetail.riskImpact', {pct: (est.priceImpact * 100).toFixed(1)}),
+      );
+    }
+    if (
+      reasons.length > 0 &&
+      !(await appConfirm(
+        `${t('swapDetail.riskTitle')}\n\n${reasons.join('\n\n')}\n\n${t('swapDetail.riskTail')}`,
+      ))
+    ) {
       return;
     }
     setPassword('');
@@ -261,6 +300,8 @@ export function SwapDetailScreen() {
           receiveCoin,
           receiveAddress,
           expectedRaw: String(toRaw(outputAmount || '0', receiveDecimals)),
+          receivePoolRaw: String(direction === 'buyMoney' ? mPoolRaw : gPoolRaw),
+          priceImpact,
           baselineTxids,
         });
         navigate(`/swaps/orders/${result.txid}`, {replace: true});
@@ -325,6 +366,7 @@ export function SwapDetailScreen() {
             setDirection('buyMoney');
             setInputAmount('');
             setOutputAmount('');
+            setPriceImpact(0);
           }}>
           {gTick} → {mTick}
         </button>
@@ -334,6 +376,7 @@ export function SwapDetailScreen() {
             setDirection('buyGoods');
             setInputAmount('');
             setOutputAmount('');
+            setPriceImpact(0);
           }}>
           {mTick} → {gTick}
         </button>
@@ -392,6 +435,14 @@ export function SwapDetailScreen() {
         <div className="output-box">{outputAmount || '0'}</div>
       </div>
 
+      {!!outputAmount && (
+        <div className="fee-row">
+          <span className="fee-label">{t('swapDetail.priceImpact')}</span>
+          <span style={{color: impactColor, fontWeight: impactColor ? 600 : undefined}}>
+            {priceImpact < 0.0001 ? '<0.01' : (priceImpact * 100).toFixed(2)}%
+          </span>
+        </div>
+      )}
       <div className="fee-row">
         <span className="fee-label">{t('swapDetail.totalFee')}</span>
         <span>{(swapFeeRate * 100).toFixed(1)}%</span>
@@ -403,6 +454,16 @@ export function SwapDetailScreen() {
         <span>{direction === 'buyMoney' ? p.gConfirm : p.mConfirm}</span>
       </div>
 
+      {showRisk && (
+        <div
+          className={`swap-notice${priceImpact >= IMPACT_HIGH ? ' danger' : ''}`}
+          style={{marginBottom: 'var(--space-lg)'}}>
+          {t('swapDetail.riskNote', {
+            confirms: direction === 'buyMoney' ? p.gConfirm : p.mConfirm,
+          })}
+        </div>
+      )}
+
       <button
         className="btn"
         style={{width: '100%', padding: '10px 16px'}}
@@ -410,6 +471,19 @@ export function SwapDetailScreen() {
         disabled={sending || loadingPool}>
         {sending ? t('send.sending') : t('swapDetail.swapAction', {sendTick, receiveTick})}
       </button>
+
+      {/* Waiting dialog: from the password confirm until the order page opens. */}
+      {sending && (
+        <div className="modal-backdrop">
+          <div className="modal-panel wait-panel">
+            <div className="spinner" />
+            <h2>{t('swapDetail.submitting')}</h2>
+            <div className="desc">
+              {t('swapDetail.submittingMsg', {inputAmount, sendTick})}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showConfirm && (
         <div className="modal-backdrop" onClick={() => setShowConfirm(false)}>

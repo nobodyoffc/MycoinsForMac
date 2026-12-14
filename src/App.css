@@ -1798,6 +1798,31 @@ a:hover {
   line-height: 1.5;
 }
 
+.swap-notice.danger {
+  background: rgba(211, 47, 47, 0.07);
+  border-color: rgba(211, 47, 47, 0.4);
+}
+
+.wait-panel {
+  text-align: center;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto var(--space-md);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .swap-notice .swap-step-row {
   margin-top: var(--space-xs);
 }
