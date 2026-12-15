@@ -97,7 +97,7 @@ const API_GROUPS: ApiGroup[] = [
     descKey: 'settings.descEth',
     presets: [
       // RPC node: balances, nonce, gas and broadcast. It can't list past
-      // transactions — history always comes from Etherscan (see below).
+      // transactions — history comes from Routescan, or Etherscan with a key (see below).
       // Ankr was dropped: its public endpoint now requires a key in the URL
       // (use Custom URL with https://rpc.ankr.com/eth/<key> instead).
       {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: false, default: true},
@@ -108,7 +108,8 @@ const API_GROUPS: ApiGroup[] = [
 
 // Transaction history for the ETH group (ETH, USDT, USDC). Its API key is
 // stored as the ETH endpoint's apiKey.
-const ETHERSCAN_URL = 'https://api.etherscan.io/v2/api';
+const ROUTESCAN_HOST = 'api.routescan.io';
+const ROUTESCAN_SITE = 'https://routescan.io';
 const ETHERSCAN_KEY_PAGE = 'https://etherscan.io/myapikey';
 
 function getDefaultPresetKey(group: ApiGroup): string {
@@ -421,7 +422,17 @@ export function SettingsScreen() {
             {group.key === 'eth' && (
               <div className="api-subsection">
                 <div className="api-subsection-title">{t('settings.etherscanTitle')}</div>
-                <div className="preset-url">{ETHERSCAN_URL}</div>
+                <div className="preset-url">{ROUTESCAN_HOST}</div>
+                <div className="api-card-desc">
+                  <a
+                    href={ROUTESCAN_SITE}
+                    onClick={e => {
+                      e.preventDefault();
+                      void openUrl(ROUTESCAN_SITE);
+                    }}>
+                    Powered by Routescan.io APIs
+                  </a>
+                </div>
                 <label className="field-label">{t('settings.etherscanKey')}</label>
                 <input
                   className="mono"

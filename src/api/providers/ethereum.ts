@@ -1,16 +1,23 @@
 import {CoinAPI, APIConfig} from '../types';
 import {CoinType, Transaction, GasEstimate} from '../../coins/types';
 import {fetchWithTimeout} from '../http';
-import {getT} from '../../i18n';
 import {keccak256} from '../../crypto/hash';
 import {bytesToHex, hexToBytes} from '../../crypto/encoding';
 
 /**
- * Ethereum JSON-RPC + Etherscan API provider for ETH, USDT, USDC.
- * Uses the RPC node for balance/nonce/gas/broadcast, and Etherscan for
- * transaction history. When the RPC node can't be reached and the user has an
- * Etherscan key, the same RPC requests go through Etherscan instead.
+ * Ethereum JSON-RPC + explorer API provider for ETH, USDT, USDC.
+ * Uses the RPC node for balance/nonce/gas/broadcast, and an Etherscan-style
+ * explorer for transaction history: Routescan (free, no key) by default, or
+ * Etherscan when the user has entered an Etherscan key. When the RPC node
+ * can't be reached, the same requests go to a backup node (dRPC), then to
+ * Etherscan if there's a key.
  */
+
+// Free keyless RPC node, tried when the configured node can't be reached.
+const BACKUP_RPC_URL = 'https://eth.drpc.org';
+// Etherscan-compatible API, free without a key (2 req/s, 10,000/day per IP).
+// It has no eth_sendRawTransaction, so it serves history only.
+const ROUTESCAN_URL = 'https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api';
 
 /** The RPC node couldn't be reached or gave no usable answer (not a node-side rejection). */
 class RpcUnavailableError extends Error {}
@@ -50,31 +57,40 @@ export class EthereumAPI implements CoinAPI {
   // --- JSON-RPC helper ---
 
   /**
-   * Call the RPC node; if it's unreachable and an Etherscan key is set, send
-   * the same request through Etherscan. A real answer from the node (e.g. a
-   * rejected transaction) is returned or thrown as is, never retried.
+   * Call the RPC node; if it's unreachable, send the same request to the
+   * backup node, then through Etherscan if a key is set. A real answer from a
+   * node (e.g. a rejected transaction) is returned or thrown as is, never retried.
    */
   private async rpcCall(method: string, params: any[]): Promise<any> {
     try {
       return await this.rpcDirect(method, params);
     } catch (e: any) {
-      if (!(e instanceof RpcUnavailableError) || !this.etherscanApiKey) {
-        throw e;
+      if (!(e instanceof RpcUnavailableError)) throw e;
+      let err = e.message;
+      if (this.rpcUrl.replace(/\/$/, '') !== BACKUP_RPC_URL) {
+        console.warn(`[EthereumAPI] RPC unavailable (${e.message}); using backup node for ${method}`);
+        try {
+          return await this.rpcDirect(method, params, BACKUP_RPC_URL);
+        } catch (e2: any) {
+          if (!(e2 instanceof RpcUnavailableError)) throw e2;
+          err += `; backup: ${e2.message}`;
+        }
       }
-      console.warn(`[EthereumAPI] RPC unavailable (${e.message}); using Etherscan for ${method}`);
+      if (!this.etherscanApiKey) throw new Error(err);
+      console.warn(`[EthereumAPI] backup node unavailable; using Etherscan for ${method}`);
       try {
         return await this.etherscanRpc(method, params);
-      } catch (e2: any) {
-        throw new Error(`${e.message}; Etherscan: ${e2.message}`);
+      } catch (e3: any) {
+        throw new Error(`${err}; Etherscan: ${e3.message}`);
       }
     }
   }
 
-  private async rpcDirect(method: string, params: any[]): Promise<any> {
+  private async rpcDirect(method: string, params: any[], url: string = this.rpcUrl): Promise<any> {
     let json: any;
     try {
       const resp = await fetchWithTimeout(
-        this.rpcUrl,
+        url,
         {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
@@ -167,13 +183,17 @@ export class EthereumAPI implements CoinAPI {
 
   // --- Etherscan helper ---
 
-  private async etherscanCall(params: Record<string, string>): Promise<any> {
+  private async etherscanCall(
+    params: Record<string, string>,
+    baseUrl: string = this.etherscanUrl,
+  ): Promise<any> {
     // V2 routes all chains through one host, selected by chainid (1 = mainnet).
+    // Routescan has the chain in its path and ignores chainid.
     const allParams: Record<string, string> = {chainid: '1', ...params};
     const qs = Object.entries(allParams)
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
-    let url = `${this.etherscanUrl}?${qs}`;
+    let url = `${baseUrl}?${qs}`;
     if (this.etherscanApiKey) {
       url += `&apikey=${this.etherscanApiKey}`;
     }
@@ -253,10 +273,13 @@ export class EthereumAPI implements CoinAPI {
     try {
       return await this.rpcCall('eth_sendRawTransaction', [txHex]);
     } catch (e) {
-      try {
-        if (await this.rpcDirect('eth_getTransactionByHash', [hash])) return hash;
-      } catch {
-        // no answer either: report the send's own error
+      // The send may have gone through the backup node: ask both.
+      for (const url of [this.rpcUrl, BACKUP_RPC_URL]) {
+        try {
+          if (await this.rpcDirect('eth_getTransactionByHash', [hash], url)) return hash;
+        } catch {
+          // no answer: try the next node, else report the send's own error
+        }
       }
       throw e;
     }
@@ -266,14 +289,14 @@ export class EthereumAPI implements CoinAPI {
     address: string,
     page: number = 1,
   ): Promise<Transaction[]> {
-    // RPC nodes can't list history; Etherscan v2 has no keyless tier.
-    if (!this.etherscanApiKey) {
-      throw new Error(getT()('settings.etherscanKeyMissing'));
-    }
+    // RPC nodes can't list history. Etherscan v2 has no keyless tier, so
+    // without a key history comes from Routescan, which takes the same calls.
+    const useEtherscan = !!this.etherscanApiKey;
+    const explorer = useEtherscan ? 'Etherscan' : 'Routescan';
     const contract = ERC20_CONTRACTS[this.coin];
 
     const params: Record<string, string> = {
-      module: contract ? 'account' : 'account',
+      module: 'account',
       action: contract ? 'tokentx' : 'txlist',
       address,
       sort: 'desc',
@@ -284,14 +307,17 @@ export class EthereumAPI implements CoinAPI {
       params.contractaddress = contract;
     }
 
-    const json = await this.etherscanCall(params);
+    const json = await this.etherscanCall(
+      params,
+      useEtherscan ? this.etherscanUrl : ROUTESCAN_URL,
+    );
     if (json.status !== '1' || !json.result) {
       // status '0' with a string result is an error (e.g. "Missing/Invalid API
       // Key"); the genuine empty case is "No transactions found". Surface real
       // errors so a misconfigured key isn't mistaken for an empty history.
       const msg = typeof json.result === 'string' ? json.result : json.message;
       if (msg && !/no transactions found/i.test(msg)) {
-        throw new Error(`Etherscan: ${msg}`);
+        throw new Error(`${explorer}: ${msg}`);
       }
       return [];
     }
