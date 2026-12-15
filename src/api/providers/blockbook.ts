@@ -3,9 +3,10 @@ import {CoinType, UTXO, Transaction, FeeEstimate} from '../../coins/types';
 import {fetchWithTimeout} from '../http';
 
 /**
- * Blockbook API provider (Trezor) — used for BCH.
+ * Blockbook API provider — used for BCH.
  * Public servers are free and need no API key.
- * Default BCH server: https://bch1.trezor.io
+ * Default BCH server: https://bchblockexplorer.com (Trezor's bch1.trezor.io
+ * no longer serves the API).
  * Docs: https://github.com/trezor/blockbook/blob/master/docs/api.md
  *
  * Blockbook runs one instance per coin, so the chain is encoded in the
@@ -18,7 +19,7 @@ export class BlockbookAPI implements CoinAPI {
   constructor(coin: CoinType, config?: Partial<APIConfig>) {
     this.coin = coin;
     this.config = {
-      baseUrl: config?.baseUrl || 'https://bch1.trezor.io',
+      baseUrl: config?.baseUrl || 'https://bchblockexplorer.com',
       apiKey: config?.apiKey,
       timeout: config?.timeout || 15000,
     };

@@ -4,6 +4,7 @@ import {CommonAPI} from './providers/common-api';
 import {FreecashAPI} from './providers/freecash';
 import {BlockchairAPI} from './providers/blockchair';
 import {BlockCypherAPI} from './providers/blockcypher';
+import {BlockbookAPI} from './providers/blockbook';
 import {EthereumAPI} from './providers/ethereum';
 
 interface ProviderRegistry {
@@ -18,23 +19,30 @@ const registry: ProviderRegistry = {
   fchLegacyApi: null,
 };
 
-// Build a UTXO-coin provider from the saved preset type. 'blockchair' and
-// 'blockcypher' map to their classes; 'custom' (or unknown/undefined) falls
-// back to the coin's default class. The matching baseUrl is supplied by the caller.
+// Build a UTXO-coin provider from the saved preset type. Preset keys map to
+// concrete provider classes; 'custom' (or unknown/undefined) falls back to the
+// coin's built-in default class. The matching baseUrl is supplied by the caller.
 function buildUtxoProvider(
   coin: CoinType,
   providerType: string | undefined,
   baseUrl: string | undefined,
   apiKey: string | undefined,
-  fallback: 'blockcypher' | 'blockchair',
+  fallback: 'blockcypher' | 'blockbook',
 ): CoinAPI {
   const type =
-    providerType === 'blockchair' || providerType === 'blockcypher'
+    providerType === 'blockchair' ||
+    providerType === 'blockbook' ||
+    providerType === 'blockcypher'
       ? providerType
       : fallback;
-  return type === 'blockchair'
-    ? new BlockchairAPI(coin, {baseUrl, apiKey})
-    : new BlockCypherAPI(coin, {baseUrl, apiKey});
+  switch (type) {
+    case 'blockchair':
+      return new BlockchairAPI(coin, {baseUrl, apiKey});
+    case 'blockbook':
+      return new BlockbookAPI(coin, {baseUrl, apiKey});
+    default:
+      return new BlockCypherAPI(coin, {baseUrl, apiKey});
+  }
 }
 
 export function initializeProviders(config?: {
@@ -75,7 +83,7 @@ export function initializeProviders(config?: {
   registry.providers.set(CoinType.FCH, fchCommonApi);
 
   // BTC, DOGE, BCH — honor the user's saved provider choice; otherwise use the
-  // coin's default class (BlockCypher for BTC/DOGE, Blockchair for BCH).
+  // coin's default class (BlockCypher for BTC/DOGE, Blockbook for BCH).
   registry.providers.set(
     CoinType.BTC,
     buildUtxoProvider(CoinType.BTC, config?.btcProviderType, config?.btcBaseUrl, config?.btcApiKey, 'blockcypher'),
@@ -86,7 +94,7 @@ export function initializeProviders(config?: {
   );
   registry.providers.set(
     CoinType.BCH,
-    buildUtxoProvider(CoinType.BCH, config?.bchProviderType, config?.bchBaseUrl, config?.bchApiKey, 'blockchair'),
+    buildUtxoProvider(CoinType.BCH, config?.bchProviderType, config?.bchBaseUrl, config?.bchApiKey, 'blockbook'),
   );
 
   // ETH, USDT, USDC via Ethereum RPC + Etherscan

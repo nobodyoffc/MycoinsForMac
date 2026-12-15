@@ -9,6 +9,7 @@ import {Avatar} from '../components/Avatar';
 import {BackupPrikeyDialog} from '../components/BackupPrikeyDialog';
 import {BlockCypherAPI} from '../api/providers/blockcypher';
 import {BlockchairAPI} from '../api/providers/blockchair';
+import {BlockbookAPI} from '../api/providers/blockbook';
 import {EthereumAPI} from '../api/providers/ethereum';
 import {setProvider, reinitializeFchProviders} from '../api/api-registry';
 import {APP_VERSION_LABEL} from '../utils/version';
@@ -26,7 +27,7 @@ interface Preset {
   key: string;
   label: string;
   url: string;
-  provider: 'blockcypher' | 'blockchair' | 'ethereum' | 'fch';
+  provider: 'blockcypher' | 'blockchair' | 'blockbook' | 'ethereum' | 'fch';
   showApiKey: boolean;
   default?: boolean;
 }
@@ -83,8 +84,9 @@ const API_GROUPS: ApiGroup[] = [
     color: coinColor(CoinType.BCH),
     descKey: 'settings.descBch',
     presets: [
-      {key: 'blockchair', label: 'Blockchair', url: 'https://api.blockchair.com', provider: 'blockchair', showApiKey: true, default: true},
-      {key: 'custom', label: 'Custom URL…', url: '', provider: 'blockchair', showApiKey: true},
+      {key: 'blockbook', label: 'BCH Block Explorer (Blockbook)', url: 'https://bchblockexplorer.com', provider: 'blockbook', showApiKey: false, default: true},
+      {key: 'blockchair', label: 'Blockchair', url: 'https://api.blockchair.com', provider: 'blockchair', showApiKey: true},
+      {key: 'custom', label: 'Custom URL…', url: '', provider: 'blockbook', showApiKey: false},
     ],
   },
   {
@@ -215,6 +217,8 @@ export function SettingsScreen() {
       for (const coin of group.coins) {
         if (providerType === 'blockchair') {
           setProvider(coin, new BlockchairAPI(coin, {baseUrl: url, apiKey}));
+        } else if (providerType === 'blockbook') {
+          setProvider(coin, new BlockbookAPI(coin, {baseUrl: url, apiKey}));
         } else {
           setProvider(coin, new BlockCypherAPI(coin, {baseUrl: url, apiKey}));
         }
