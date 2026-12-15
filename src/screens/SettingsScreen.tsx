@@ -10,7 +10,7 @@ import {BackupPrikeyDialog} from '../components/BackupPrikeyDialog';
 import {BlockCypherAPI} from '../api/providers/blockcypher';
 import {BlockchairAPI} from '../api/providers/blockchair';
 import {BlockbookAPI} from '../api/providers/blockbook';
-import {EthereumAPI} from '../api/providers/ethereum';
+import {EthereumAPI, EthHistoryProvider, resolveEthHistory, PUBLICNODE_RPC_URL, DRPC_RPC_URL} from '../api/providers/ethereum';
 import {setProvider, reinitializeFchProviders} from '../api/api-registry';
 import {APP_VERSION_LABEL} from '../utils/version';
 import {useT, useI18nStore, LangSetting} from '../i18n';
@@ -100,7 +100,9 @@ const API_GROUPS: ApiGroup[] = [
       // transactions — history comes from Routescan, or Etherscan with a key (see below).
       // Ankr was dropped: its public endpoint now requires a key in the URL
       // (use Custom URL with https://rpc.ankr.com/eth/<key> instead).
-      {key: 'publicnode', label: 'PublicNode', url: 'https://ethereum-rpc.publicnode.com', provider: 'ethereum', showApiKey: false, default: true},
+      // PublicNode and dRPC are free and keyless, and each is the other's backup.
+      {key: 'publicnode', label: 'PublicNode', url: PUBLICNODE_RPC_URL, provider: 'ethereum', showApiKey: false, default: true},
+      {key: 'drpc', label: 'dRPC', url: DRPC_RPC_URL, provider: 'ethereum', showApiKey: false},
       {key: 'custom', label: 'Custom URL…', url: '', provider: 'ethereum', showApiKey: false},
     ],
   },
@@ -108,8 +110,12 @@ const API_GROUPS: ApiGroup[] = [
 
 // Transaction history for the ETH group (ETH, USDT, USDC). Its API key is
 // stored as the ETH endpoint's apiKey.
-const ROUTESCAN_HOST = 'api.routescan.io';
 const ROUTESCAN_SITE = 'https://routescan.io';
+// Where ETH, USDT and USDC history comes from; saved as apiProviderTypes.ethHistory.
+const ETH_HISTORY_OPTIONS: {key: EthHistoryProvider; label: string; host: string}[] = [
+  {key: 'routescan', label: 'Routescan', host: 'api.routescan.io'},
+  {key: 'etherscan', label: 'Etherscan', host: 'api.etherscan.io'},
+];
 const ETHERSCAN_KEY_PAGE = 'https://etherscan.io/myapikey';
 
 function getDefaultPresetKey(group: ApiGroup): string {
@@ -144,6 +150,8 @@ export function SettingsScreen() {
   const [groups, setGroups] = useState<Record<string, GroupState>>({});
   const [selectedPresets, setSelectedPresets] = useState<Record<string, string>>({});
   const [savedStatus, setSavedStatus] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<Record<string, string>>({});
+  const [ethHistory, setEthHistory] = useState<EthHistoryProvider>('routescan');
 
   useEffect(() => {
     const initial: Record<string, GroupState> = {};
@@ -171,6 +179,7 @@ export function SettingsScreen() {
     }
     setGroups(initial);
     setSelectedPresets(initialPresets);
+    setEthHistory(resolveEthHistory(apiProviderTypes.ethHistory, apiEndpoints[CoinType.ETH]?.apiKey));
   }, [apiEndpoints, apiProviderTypes, customApiUrl]);
 
   const updateGroup = (key: string, field: 'url' | 'apiKey', value: string) => {
@@ -194,6 +203,16 @@ export function SettingsScreen() {
     const url = presetKey === 'custom' ? state.url.trim() : preset?.url || state.url.trim();
     const apiKey = state.apiKey.trim() || undefined;
     const providerType = preset?.provider || 'blockcypher';
+
+    if (group.key === 'eth' && ethHistory === 'etherscan' && !apiKey) {
+      setSaveError(prev => ({...prev, [group.key]: t('settings.etherscanKeyRequired')}));
+      return;
+    }
+    setSaveError(prev => {
+      const next = {...prev};
+      delete next[group.key];
+      return next;
+    });
 
     for (const coin of group.coins) {
       setApiEndpoint(coin, {baseUrl: url, apiKey});
@@ -227,8 +246,9 @@ export function SettingsScreen() {
     }
 
     if (group.key === 'eth') {
+      setApiProviderType('ethHistory', ethHistory);
       for (const coin of group.coins) {
-        setProvider(coin, new EthereumAPI(coin, {baseUrl: url, apiKey}));
+        setProvider(coin, new EthereumAPI(coin, {baseUrl: url, apiKey, history: ethHistory}));
       }
     }
 
@@ -422,39 +442,57 @@ export function SettingsScreen() {
             {group.key === 'eth' && (
               <div className="api-subsection">
                 <div className="api-subsection-title">{t('settings.etherscanTitle')}</div>
-                <div className="preset-url">{ROUTESCAN_HOST}</div>
-                <div className="api-card-desc">
-                  <a
-                    href={ROUTESCAN_SITE}
-                    onClick={e => {
-                      e.preventDefault();
-                      void openUrl(ROUTESCAN_SITE);
-                    }}>
-                    Powered by Routescan.io APIs
-                  </a>
+                <label className="field-label">{t('settings.historyProvider')}</label>
+                <select
+                  value={ethHistory}
+                  onChange={e => setEthHistory(e.target.value as EthHistoryProvider)}>
+                  {ETH_HISTORY_OPTIONS.map(o => (
+                    <option key={o.key} value={o.key}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="preset-url">
+                  {ETH_HISTORY_OPTIONS.find(o => o.key === ethHistory)!.host}
                 </div>
-                <label className="field-label">{t('settings.etherscanKey')}</label>
-                <input
-                  className="mono"
-                  type="text"
-                  value={state.apiKey}
-                  onChange={e => updateGroup(group.key, 'apiKey', e.target.value)}
-                  placeholder={t('settings.etherscanPlaceholder')}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                />
-                <div className="api-card-desc">
-                  {t('settings.etherscanHint')}{' '}
-                  <a
-                    href={ETHERSCAN_KEY_PAGE}
-                    onClick={e => {
-                      e.preventDefault();
-                      void openUrl(ETHERSCAN_KEY_PAGE);
-                    }}>
-                    etherscan.io/myapikey
-                  </a>
-                </div>
+                {ethHistory === 'routescan' ? (
+                  <div className="api-card-desc">
+                    {t('settings.routescanHint')}{' '}
+                    <a
+                      href={ROUTESCAN_SITE}
+                      onClick={e => {
+                        e.preventDefault();
+                        void openUrl(ROUTESCAN_SITE);
+                      }}>
+                      Powered by Routescan.io APIs
+                    </a>
+                  </div>
+                ) : (
+                  <>
+                    <label className="field-label">{t('settings.etherscanKey')}</label>
+                    <input
+                      className="mono"
+                      type="text"
+                      value={state.apiKey}
+                      onChange={e => updateGroup(group.key, 'apiKey', e.target.value)}
+                      placeholder={t('settings.etherscanPlaceholder')}
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                    />
+                    <div className="api-card-desc">
+                      {t('settings.etherscanHint')}{' '}
+                      <a
+                        href={ETHERSCAN_KEY_PAGE}
+                        onClick={e => {
+                          e.preventDefault();
+                          void openUrl(ETHERSCAN_KEY_PAGE);
+                        }}>
+                        etherscan.io/myapikey
+                      </a>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -466,6 +504,9 @@ export function SettingsScreen() {
             </button>
             {savedStatus[group.key] && (
               <div className="inline-status ok">{savedStatus[group.key]}</div>
+            )}
+            {saveError[group.key] && (
+              <div className="inline-status err">{saveError[group.key]}</div>
             )}
           </div>
         );

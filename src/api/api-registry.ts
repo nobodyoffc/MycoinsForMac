@@ -5,7 +5,7 @@ import {FreecashAPI} from './providers/freecash';
 import {BlockchairAPI} from './providers/blockchair';
 import {BlockCypherAPI} from './providers/blockcypher';
 import {BlockbookAPI} from './providers/blockbook';
-import {EthereumAPI} from './providers/ethereum';
+import {EthereumAPI, EthereumAPIConfig, resolveEthHistory} from './providers/ethereum';
 
 interface ProviderRegistry {
   providers: Map<CoinType, CoinAPI>;
@@ -59,6 +59,7 @@ export function initializeProviders(config?: {
   bchApiKey?: string;
   ethRpcUrl?: string;
   etherscanApiKey?: string;
+  ethHistory?: string;
 }): void {
   const fchBaseUrl = config?.fchBaseUrl || 'https://freecash.info/APIP';
 
@@ -97,10 +98,11 @@ export function initializeProviders(config?: {
     buildUtxoProvider(CoinType.BCH, config?.bchProviderType, config?.bchBaseUrl, config?.bchApiKey, 'blockbook'),
   );
 
-  // ETH, USDT, USDC via Ethereum RPC + Etherscan
-  const ethConfig: Partial<APIConfig> = {
+  // ETH, USDT, USDC via Ethereum RPC + Routescan or Etherscan
+  const ethConfig: EthereumAPIConfig = {
     baseUrl: config?.ethRpcUrl,
     apiKey: config?.etherscanApiKey,
+    history: resolveEthHistory(config?.ethHistory, config?.etherscanApiKey),
   };
   registry.providers.set(CoinType.ETH, new EthereumAPI(CoinType.ETH, ethConfig));
   registry.providers.set(CoinType.USDT, new EthereumAPI(CoinType.USDT, ethConfig));

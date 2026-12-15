@@ -137,6 +137,7 @@ export default function App() {
         ethRpcUrl:
           settings.apiProviderTypes.eth === 'ankr' ? undefined : ethEndpoint?.baseUrl,
         etherscanApiKey: ethEndpoint?.apiKey,
+        ethHistory: settings.apiProviderTypes.ethHistory,
       });
       await loadAvailableAccounts();
       setBooted(true);
