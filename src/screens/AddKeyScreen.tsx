@@ -103,7 +103,8 @@ export function AddKeyScreen() {
             entry = await importKeyWIF(inputValue.trim());
           } else if (prikeyFormat === 'cipher') {
             if (!cipherPassword) throw new Error(t('addKey.errorEnterCipherPassword'));
-            entry = await importKeyCipher(inputValue.trim(), cipherPassword);
+            // A Freer cipher derives its key with Argon2id: seconds in JavaScript.
+            entry = await importKeyCipher(inputValue.trim(), cipherPassword, setKdfProgress);
           } else {
             throw new Error(t('addKey.errorUnknownPrikey'));
           }

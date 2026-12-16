@@ -34,7 +34,20 @@ export async function deriveKeyArgon2id(
   phrase: string,
   onProgress?: (progress: number) => void,
 ): Promise<Uint8Array> {
-  return argon2idAsync(utf8ToBytes(phrase), new Uint8Array(0), {
+  return argon2id(utf8ToBytes(phrase), new Uint8Array(0), onProgress);
+}
+
+/**
+ * Argon2id_No1_NrC7 over raw bytes with a given salt. A Freer/Safe Password
+ * cipher (`"kdf":"Argon2id@No1_NrC7"`) derives its AES key this way from the
+ * UTF-8 password, with the cipher's IV as the salt.
+ */
+export async function argon2id(
+  password: Uint8Array,
+  salt: Uint8Array,
+  onProgress?: (progress: number) => void,
+): Promise<Uint8Array> {
+  return argon2idAsync(password, salt, {
     t: ARGON2ID_ITERATIONS,
     m: ARGON2ID_MEMORY_KIB,
     p: ARGON2ID_PARALLELISM,

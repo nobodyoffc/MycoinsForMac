@@ -121,7 +121,11 @@ interface AccountState {
     onProgress?: (progress: number) => void,
   ) => Promise<KeyEntry>;
   importPublicKey: (pubKeyHex: string) => Promise<KeyEntry>;
-  importKeyCipher: (cipherJson: string, password: string) => Promise<KeyEntry>;
+  importKeyCipher: (
+    cipherJson: string,
+    password: string,
+    onProgress?: (progress: number) => void,
+  ) => Promise<KeyEntry>;
   importPrivateKeys: (privKeys: Uint8Array[]) => Promise<{added: KeyEntry[]; skipped: number}>;
   markKeyBackedUp: (fchAddress: string) => Promise<void>;
   removeKey: (fchAddress: string) => Promise<void>;
@@ -356,12 +360,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     return entry;
   },
 
-  importKeyCipher: async (cipherJson: string, password: string) => {
+  importKeyCipher: async (cipherJson, password, onProgress) => {
     const {keyManager} = get();
     if (!keyManager) {
       throw new Error('Not logged in');
     }
-    const entry = await keyManager.importKeyCipher(cipherJson, password);
+    const entry = await keyManager.importKeyCipher(cipherJson, password, onProgress);
     set({keys: keyManager.listKeys()});
     if (!apiKeyId) {
       // The first key with a private key in a watch-only account switches FCH on.

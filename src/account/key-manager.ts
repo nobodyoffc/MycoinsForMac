@@ -9,9 +9,9 @@ import {
 } from '../crypto/keys';
 import {privateKeyToAddresses, publicKeyToAddresses} from '../crypto/address';
 import {SecretKdf, DEFAULT_SECRET_KDF} from '../crypto/kdf';
-import {Account, deriveLegacySymkey} from './account';
+import {Account} from './account';
 import {KeyEntry, KeystoreManager, KdfParams} from './keystore';
-import {decryptFromHex} from '../crypto/aes';
+import {parsePasswordCipher, decryptPrikeyCipher} from './password-cipher';
 
 export class KeyManager {
   private keystoreManager: KeystoreManager;
@@ -181,36 +181,13 @@ export class KeyManager {
     return entry;
   }
 
-  async importKeyCipher(cipherJson: string, password: string): Promise<KeyEntry> {
-    let parsed: any;
-    try {
-      parsed = JSON.parse(cipherJson);
-    } catch {
-      throw new Error('Invalid JSON format');
-    }
-    if (!parsed.iv || !parsed.cipher) {
-      throw new Error('Invalid cipher: missing iv or cipher');
-    }
-    const encKey = deriveLegacySymkey(password);
-    // Decode Base64 cipher to hex for decryptFromHex
-    const binary = atob(parsed.cipher);
-    const cipherBytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      cipherBytes[i] = binary.charCodeAt(i);
-    }
-    let ciphertextHex = '';
-    for (let i = 0; i < cipherBytes.length; i++) {
-      ciphertextHex += cipherBytes[i].toString(16).padStart(2, '0');
-    }
-    let privKeyBytes: Uint8Array;
-    try {
-      privKeyBytes = decryptFromHex(parsed.iv, ciphertextHex, encKey);
-    } catch {
-      throw new Error('Decryption failed — wrong password or corrupted cipher');
-    }
-    if (privKeyBytes.length !== 32) {
-      throw new Error('Decrypted key has invalid length');
-    }
+  async importKeyCipher(
+    cipherJson: string,
+    password: string,
+    onProgress?: (progress: number) => void,
+  ): Promise<KeyEntry> {
+    const cipher = parsePasswordCipher(cipherJson);
+    const privKeyBytes = await decryptPrikeyCipher(cipher, password, onProgress);
     const entry = this.createKeyEntry(privKeyBytes);
     this.checkDuplicate(entry.id);
     this.keys.push(entry);
