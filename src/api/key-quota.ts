@@ -29,6 +29,22 @@ export class InvalidKeyError extends Error {
   }
 }
 
+/**
+ * The request never got an answer: a timeout, a DNS failure or a refused
+ * connection. Often the network blocks the host (a VPN helps), not the key.
+ */
+export class NetworkError extends Error {
+  constructor(public readonly host: string) {
+    super(`Couldn't reach ${host}`);
+    this.name = 'NetworkError';
+  }
+}
+
+function hostOf(url: string): string {
+  const m = /^[a-z]+:\/\/([^/?#]+)/i.exec(url);
+  return m ? m[1] : url;
+}
+
 const ETHERSCAN_V2 = 'https://api.etherscan.io/v2/api';
 
 function num(v: unknown): number | null {
@@ -37,7 +53,12 @@ function num(v: unknown): number | null {
 }
 
 async function getJson(url: string): Promise<{status: number; json: any}> {
-  const resp = await fetchWithTimeout(url, {}, 10000);
+  let resp: Response;
+  try {
+    resp = await fetchWithTimeout(url, {}, 10000);
+  } catch {
+    throw new NetworkError(hostOf(url));
+  }
   let json: any = null;
   try {
     json = await resp.json();

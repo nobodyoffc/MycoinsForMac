@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {fetchKeyQuota, InvalidKeyError, KeyQuota, QuotaProvider} from '../api/key-quota';
+import {fetchKeyQuota, InvalidKeyError, KeyQuota, NetworkError, QuotaProvider} from '../api/key-quota';
 import {getFCHCommonApi} from '../api/api-registry';
 import {fchToSatoshis} from '../api/providers/common-api';
 import {useWalletStore} from '../store/wallet-store';
@@ -84,7 +84,12 @@ export function KeyQuotaLine({provider, apiKey, baseUrl}: {provider: QuotaProvid
         if (!current) return;
         setStatus({
           kind: 'error',
-          text: err instanceof InvalidKeyError ? t('settings.quotaInvalid') : t('settings.quotaFailed'),
+          text:
+            err instanceof InvalidKeyError
+              ? t('settings.quotaInvalid')
+              : err instanceof NetworkError
+                ? t('settings.quotaUnreachable', {host: err.host})
+                : t('settings.quotaFailed'),
         });
       });
     return () => {
