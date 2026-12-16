@@ -1863,3 +1863,27 @@ a:hover {
   background: var(--color-primary);
   color: #fff;
 }
+
+/* Settings: API key usage / FCH credit under the key field */
+.key-quota {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-xs);
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-md) 0;
+}
+.key-quota > span {
+  flex: 1;
+}
+.key-quota-refresh {
+  background: none;
+  border: none;
+  padding: 0 var(--space-xs);
+  color: var(--color-primary);
+  font-size: var(--font-md);
+  cursor: pointer;
+}
+.key-quota-refresh:disabled {
+  color: var(--color-text-light);
+  cursor: default;
+}

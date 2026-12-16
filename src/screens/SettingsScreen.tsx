@@ -16,6 +16,7 @@ import {APP_VERSION_LABEL} from '../utils/version';
 import {useT, useI18nStore, LangSetting} from '../i18n';
 import {openUrl} from '@tauri-apps/plugin-opener';
 import {appConfirm} from '../components/AppDialog';
+import {KeyQuotaLine, FchCreditLine} from '../components/KeyQuotaLine';
 
 const LANGUAGE_OPTIONS: {value: LangSetting; labelKey: string}[] = [
   {value: 'system', labelKey: 'settings.langSystem'},
@@ -382,6 +383,16 @@ export function SettingsScreen() {
         const presetKey = selectedPresets[group.key] || getDefaultPresetKey(group);
         const activePreset = group.presets.find(p => p.key === presetKey);
         const isCustom = presetKey === 'custom';
+        // Key usage is for the saved settings, and only while that's what's picked.
+        const savedEndpoint = apiEndpoints[group.coins[0]];
+        const savedPresetKey = apiProviderTypes[group.key] || getDefaultPresetKey(group);
+        const savedPreset = group.presets.find(p => p.key === savedPresetKey);
+        const savedUrl = savedPresetKey === 'custom' ? savedEndpoint?.baseUrl || '' : savedPreset?.url || '';
+        const quotaProvider =
+          savedPresetKey === presetKey &&
+          (savedPreset?.provider === 'blockcypher' || savedPreset?.provider === 'blockchair')
+            ? savedPreset.provider
+            : null;
         return (
           <div key={group.key} className="api-card">
             <div className="api-card-header">
@@ -436,8 +447,13 @@ export function SettingsScreen() {
                   autoCapitalize="off"
                   autoCorrect="off"
                 />
+                {quotaProvider && savedUrl ? (
+                  <KeyQuotaLine provider={quotaProvider} apiKey={savedEndpoint?.apiKey} baseUrl={savedUrl} />
+                ) : null}
               </>
             )}
+
+            {group.key === 'fch' && <FchCreditLine />}
 
             {group.key === 'eth' && (
               <div className="api-subsection">
@@ -480,6 +496,9 @@ export function SettingsScreen() {
                       autoCapitalize="off"
                       autoCorrect="off"
                     />
+                    {resolveEthHistory(apiProviderTypes.ethHistory, savedEndpoint?.apiKey) === 'etherscan' && (
+                      <KeyQuotaLine provider="etherscan" apiKey={savedEndpoint?.apiKey} baseUrl="" />
+                    )}
                     <div className="api-card-desc">
                       {t('settings.etherscanHint')}{' '}
                       <a

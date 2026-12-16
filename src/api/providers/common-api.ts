@@ -74,6 +74,7 @@ export interface FCHServiceInfo {
   dealer: string;
   dealerPubkey: string;
   minPayment: string; // in FCH (e.g. "0.0001")
+  minCredit: string;  // in FCH — the credit limit; account is cut off at balance < -minCredit
   pricePerKB: string;
   currency: string;
 }
@@ -92,12 +93,25 @@ export function setOnApiBalanceOut(callback: ((event: ApiBalanceOutEvent) => voi
   onApiBalanceOut = callback;
 }
 
+/** Convert an FCH coin-amount string (e.g. "0.001") to satoshis. */
+export function fchToSatoshis(amount: string): number {
+  const parts = (amount || '0').split('.');
+  const intPart = parts[0] || '0';
+  const fracPart = (parts[1] || '').padEnd(8, '0').slice(0, 8);
+  return parseInt(intPart + fracPart, 10) || 0;
+}
+
 export class CommonAPI implements CoinAPI {
   private baseUrl: string;
   private coin: CoinType;
   private clientPrivateKey: Uint8Array | null = null;
   private serverPubkey: Uint8Array | null = null;
   private serviceInfo: FCHServiceInfo | null = null;
+  // The API credit balance from the last charged reply, in satoshis; negative as
+  // the free credit is used.
+  private lastBalanceSats: number | null = null;
+  // The last charged request was refused with 1004 (credit used up).
+  private creditExhausted = false;
   // In-flight getService fetch, shared so concurrent callers don't each fire one.
   private servicePromise: Promise<void> | null = null;
 
@@ -124,6 +138,15 @@ export class CommonAPI implements CoinAPI {
 
   getServiceInfo(): FCHServiceInfo | null {
     return this.serviceInfo;
+  }
+
+  getLastBalanceSats(): number | null {
+    return this.lastBalanceSats;
+  }
+
+  /** Whether the last charged request was refused because the credit is used up. */
+  isCreditExhausted(): boolean {
+    return this.creditExhausted;
   }
 
   getClientPrivateKey(): Uint8Array | null {
@@ -187,6 +210,7 @@ export class CommonAPI implements CoinAPI {
 
     // Handle error code 1004: API balance out
     if (respData.code === 1004) {
+      this.creditExhausted = true;
       this.handleApiBalanceOut(respData);
       throw new Error('API balance exhausted. Please top up to continue using the service.');
     }
@@ -200,6 +224,10 @@ export class CommonAPI implements CoinAPI {
         ),
       );
     }
+
+    // Every charged reply reports the user's credit balance.
+    if (typeof respData.balance === 'number') this.lastBalanceSats = respData.balance;
+    this.creditExhausted = false;
 
     console.log(`[CommonAPI] ${endpoint} success`);
     return respData;
@@ -255,6 +283,7 @@ export class CommonAPI implements CoinAPI {
               dealer: s.dealer,
               dealerPubkey: s.dealerPubkey || '',
               minPayment: s.minPayment || '0.0001',
+              minCredit: s.minCredit || '0',
               pricePerKB: s.pricePerKB || '0.00000001',
               currency: s.currency || 'fch',
             };
@@ -344,6 +373,7 @@ export class CommonAPI implements CoinAPI {
         dealer: service.dealer || '',
         dealerPubkey: service.dealerPubkey,
         minPayment: service.minPayment || '0.0001',
+        minCredit: service.minCredit || '0',
         pricePerKB: service.pricePerKB || '0.00000001',
         currency: service.currency || 'fch',
       };
