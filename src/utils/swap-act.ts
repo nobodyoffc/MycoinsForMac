@@ -1,14 +1,13 @@
 // The swap service decides what a deposit means from its amount: it rounds the
 // amount to 8 decimals (HALF_UP) and reads the last 3 digits
 // (NaSaSwap StartSwap.checkAct / ParseTools.getLast3):
-//   ...111 -> add liquidity, ...222 -> withdraw liquidity, ...999 -> donate.
-// Anything else is a swap. A swap screen must never send one of these by accident.
+//   ...999 -> funds the pool: kept, no swap, no refund.
+// Anything else is a swap. A swap screen must never send 999 by accident.
+// (Before NaSaSwap 1.2.0, ...111 and ...222 meant add/withdraw liquidity. LPs are gone; those are swaps now.)
 
-export type SwapSpecialAct = 'addLp' | 'withdrawLp' | 'donate';
+export type SwapSpecialAct = 'donate';
 
 const ACTS: Record<string, SwapSpecialAct> = {
-  '111': 'addLp',
-  '222': 'withdrawLp',
   '999': 'donate',
 };
 
@@ -27,7 +26,5 @@ export function specialSwapAct(amount: string): SwapSpecialAct | null {
 }
 
 export const SWAP_ACT_SUFFIX: Record<SwapSpecialAct, string> = {
-  addLp: '111',
-  withdrawLp: '222',
   donate: '999',
 };

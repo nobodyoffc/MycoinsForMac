@@ -37,9 +37,7 @@ export default {
     specialActMsg:
       'An amount ending in {suffix} (at 8 decimals) is treated by the swap service as {act}, not a swap.\n\nPlease change the amount slightly.',
     specialAct: {
-      addLp: 'ADD LIQUIDITY (LP)',
-      withdrawLp: 'WITHDRAW LIQUIDITY (LP)',
-      donate: 'a DONATION to the pool',
+      donate: 'FUNDING the pool (kept, no swap, no refund)',
     },
     loadingPool: 'Loading pool…',
   },
@@ -81,9 +79,7 @@ export default {
     specialActMsg:
       '金额（按 8 位小数）以 {suffix} 结尾时，兑换服务会将其视为{act}，而不是兑换。\n\n请稍微修改金额。',
     specialAct: {
-      addLp: '添加流动性（LP）',
-      withdrawLp: '提取流动性（LP）',
-      donate: '向资金池捐赠',
+      donate: '向资金池注资（留在池中，不兑换，不退还）',
     },
     loadingPool: '正在加载资金池…',
   },
