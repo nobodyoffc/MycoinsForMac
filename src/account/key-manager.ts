@@ -189,6 +189,9 @@ export class KeyManager {
     const cipher = parsePasswordCipher(cipherJson);
     const privKeyBytes = await decryptPrikeyCipher(cipher, password, onProgress);
     const entry = this.createKeyEntry(privKeyBytes);
+    if (cipher.fid && cipher.fid !== entry.id) {
+      throw new Error(`The backup says ${cipher.fid}, but its key is ${entry.id}`);
+    }
     this.checkDuplicate(entry.id);
     this.keys.push(entry);
     await this.saveKeys();

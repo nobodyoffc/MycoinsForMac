@@ -11,6 +11,12 @@
  *  - "Sha256Iv@No1_NrC7", or no `kdf`: sha256(sha256(password) || iv). Older
  *    Freer ciphers and MyCoins' own.
  *
+ * Safe's Export/Backup Keys text is read too: a password hint, a header and one
+ * object per key, one after another, each key holding the cipher as a Base64
+ * bundle (fc_ajdk CryptoDataByte.toBundle):
+ *   {"label":"…","prikeyCipher":"<Base64>","saveTime":"…","id":"<FID>"}
+ *   bundle = alg (6) | type (1) | kdf id (1, type 4 only) | iv (12) | cipher+tag
+ *
  * What's inside is the 32-byte prikey, or, when Freer's Base58 box was ticked,
  * the WIF text (hex text is accepted too).
  */
@@ -25,9 +31,12 @@ export const KDF_SHA256_IV = 'Sha256Iv@No1_NrC7';
 const ALG_AES_GCM = 'AesGcm256@No1_NrC7';
 
 export interface PasswordCipher {
-  kdf: typeof KDF_ARGON2ID | typeof KDF_SHA256_IV;
+  /** null when the cipher doesn't say (an old bundle): both are tried. */
+  kdf: typeof KDF_ARGON2ID | typeof KDF_SHA256_IV | null;
   ivHex: string;
   cipherHex: string;
+  /** The FID a Safe export says the key has. */
+  fid?: string;
 }
 
 function base64ToHex(b64: string): string {
@@ -39,14 +48,87 @@ function base64ToHex(b64: string): string {
   return hex;
 }
 
-/** Parse the JSON and check it's a kind this app can open. Fast: no key derivation. */
-export function parsePasswordCipher(cipherJson: string): PasswordCipher {
-  let parsed: any;
+// Bundle prefixes of AesGcm256@No1_NrC7: its protocol PID's first 6 bytes, and
+// the older sequential id.
+const BUNDLE_ALG_AES_GCM = ['76f7b226a8b3', '000000000003'];
+const BUNDLE_TYPE_PASSWORD = 3;
+const BUNDLE_TYPE_PASSWORD_WITH_KDF = 4;
+const IV_HEX_LENGTH = 24;
+const TAG_HEX_LENGTH = 32;
+
+/** Read a Password bundle, as Safe writes into `prikeyCipher`. */
+function parseBundle(b64: string): PasswordCipher {
+  let hex: string;
   try {
-    parsed = JSON.parse(cipherJson);
+    hex = base64ToHex(b64);
   } catch {
-    throw new Error('Invalid JSON format');
+    throw new Error('Invalid cipher: prikeyCipher is not Base64');
   }
+  if (!BUNDLE_ALG_AES_GCM.includes(hex.slice(0, 12))) {
+    throw new Error('Unsupported cipher algorithm in prikeyCipher');
+  }
+  const type = parseInt(hex.slice(12, 14), 16);
+  let offset = 14;
+  let kdf: PasswordCipher['kdf'] = null;
+  if (type === BUNDLE_TYPE_PASSWORD_WITH_KDF) {
+    const kdfId = hex.slice(14, 16);
+    if (kdfId === '01') kdf = KDF_SHA256_IV;
+    else if (kdfId === '02') kdf = KDF_ARGON2ID;
+    else throw new Error(`Unsupported key derivation "${kdfId}"`);
+    offset = 16;
+  } else if (type !== BUNDLE_TYPE_PASSWORD) {
+    throw new Error('Unsupported cipher type: only a password cipher can be opened here');
+  }
+  const ivHex = hex.slice(offset, offset + IV_HEX_LENGTH);
+  const cipherHex = hex.slice(offset + IV_HEX_LENGTH);
+  if (cipherHex.length <= TAG_HEX_LENGTH) {
+    throw new Error('Invalid cipher: prikeyCipher is cut short');
+  }
+  return {kdf, ivHex, cipherHex};
+}
+
+/** The JSON objects written one after another in `text`. */
+function splitJsonObjects(text: string): any[] {
+  const objects: any[] = [];
+  let depth = 0;
+  let start = 0;
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = depth > 0;
+    } else if (c === '{') {
+      if (depth++ === 0) start = i;
+    } else if (c === '}' && depth > 0 && --depth === 0) {
+      try {
+        objects.push(JSON.parse(text.slice(start, i + 1)));
+      } catch {
+        throw new Error('Invalid JSON format');
+      }
+    }
+  }
+  if (depth > 0 || objects.length === 0) throw new Error('Invalid JSON format');
+  return objects;
+}
+
+/** Parse the text and check it's a kind this app can open. Fast: no key derivation. */
+export function parsePasswordCipher(cipherJson: string): PasswordCipher {
+  const objects = splitJsonObjects(cipherJson);
+  const safeKeys = objects.filter(o => typeof o.prikeyCipher === 'string');
+  if (safeKeys.length > 1) {
+    throw new Error(`This backup holds ${safeKeys.length} keys. Paste one key's {…} at a time`);
+  }
+  if (safeKeys.length === 1) {
+    const {prikeyCipher, id} = safeKeys[0];
+    return {...parseBundle(prikeyCipher), fid: typeof id === 'string' ? id : undefined};
+  }
+  if (objects.length > 1) {
+    throw new Error('Invalid cipher: no prikeyCipher found');
+  }
+  const parsed = objects[0];
   if (!parsed || typeof parsed.iv !== 'string' || typeof parsed.cipher !== 'string') {
     throw new Error('Invalid cipher: missing iv or cipher');
   }
@@ -86,15 +168,24 @@ export async function decryptPrikeyCipher(
 ): Promise<Uint8Array> {
   const iv = hexToBytes(cipher.ivHex);
   const pw = utf8ToBytes(password);
-  // The AES key itself, used as is.
-  const aesKey =
-    cipher.kdf === KDF_ARGON2ID
-      ? await argon2id(pw, iv, onProgress)
-      : sha256(new Uint8Array([...sha256(pw), ...iv]));
-  let plain: Uint8Array;
-  try {
-    plain = gcm(aesKey, iv).decrypt(hexToBytes(cipher.cipherHex));
-  } catch {
+  const data = hexToBytes(cipher.cipherHex);
+  // An unnamed kdf: the fast one first.
+  const kdfs = cipher.kdf ? [cipher.kdf] : [KDF_SHA256_IV, KDF_ARGON2ID];
+  let plain: Uint8Array | null = null;
+  for (const kdf of kdfs) {
+    // The AES key itself, used as is.
+    const aesKey =
+      kdf === KDF_ARGON2ID
+        ? await argon2id(pw, iv, onProgress)
+        : sha256(new Uint8Array([...sha256(pw), ...iv]));
+    try {
+      plain = gcm(aesKey, iv).decrypt(data);
+      break;
+    } catch {
+      // Wrong key: try the next kdf, if any.
+    }
+  }
+  if (!plain) {
     throw new Error('Decryption failed — wrong password or corrupted cipher');
   }
   return prikeyFromPlain(plain);
