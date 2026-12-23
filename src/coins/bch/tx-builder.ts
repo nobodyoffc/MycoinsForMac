@@ -30,7 +30,7 @@ export function buildBchTransaction(params: {
   const change = totalInput - totalSend - fee;
 
   const outputs: TxOutput[] = [...recipients];
-  if (change > 546) {
+  if (change >= 546) {
     outputs.push({address: changeAddress, value: change});
   } else if (change > fee * 5) {
     throw new Error(

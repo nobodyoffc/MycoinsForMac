@@ -44,12 +44,15 @@ export function canSignWithSafe(coin: CoinType): boolean {
   return SAFE_SIGNABLE.includes(coin);
 }
 
-/** Outputs at or below this are dust: nodes won't relay them. Matches Safe's TxChain. */
+/**
+ * Smallest output Safe makes: a payment below it is dust, and so is change, which then goes to the
+ * fee. BCH and BTC nodes relay exactly 546. Matches Safe's TxChain.minOutput.
+ */
 export const DUST: Partial<Record<CoinType, number>> = {
   [CoinType.FCH]: 1000,
   [CoinType.BCH]: 546,
   [CoinType.BTC]: 546,
-  [CoinType.DOGE]: 1000000, // 0.01 DOGE
+  [CoinType.DOGE]: 1000001, // over 0.01 DOGE, as Safe still requires
 };
 
 /** Highest fee rate Safe signs, in sat/byte (sat/vB on BTC): Safe's TxChain.maxFeeRate. */
@@ -138,7 +141,7 @@ export function buildSafeRequest(params: {
   if (coin === CoinType.BTC && !isP2wpkh(fromScript)) {
     throw new Error('Safe signs BTC from the bc1q… address only');
   }
-  if (!Number.isInteger(amountSats) || amountSats <= (DUST[coin] ?? 546)) {
+  if (!Number.isInteger(amountSats) || amountSats < (DUST[coin] ?? 546)) {
     throw new Error('Amount is too small (dust)');
   }
   const maxRate = safeMaxFeeRate(coin);
@@ -186,7 +189,8 @@ export function buildSafeRequest(params: {
     changeTo: fromAddress,
     feeRate: satPerByteToCoinPerKb(satPerByte),
   };
-  // Change under dust goes to the fee, so the fee can reach the estimate plus dust.
+  // Change that cannot pay for its own output goes to the fee, so the fee stays below the
+  // estimate plus the smallest output.
   const needPrevTxs = [
     ...new Set(
       request.inputs.filter(i => needsPrevTx(coin, i.owner, fromAddress)).map(i => i.birthTxId.toLowerCase()),
